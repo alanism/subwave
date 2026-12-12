@@ -12,7 +12,7 @@ The **Skin** menu switches between **Original** and **Enochian**. Appearance ins
 
 The **Player** menu opens **Studio**, **Library**, **Genre stations**, **YouTube downloads**, **Internet radio** and **Settings** inside the player. Opening or closing a panel keeps playback running. Closing the last window quits the app and stops its local services.
 
-Desktop 1.8.0 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 29 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets, native playback and the mix workflow. See [agent setup and examples](../docs/agents.md).
+Desktop 1.8.1 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 29 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets, native playback and the mix workflow. See [agent setup and examples](../docs/agents.md).
 
 ## Add and play music
 

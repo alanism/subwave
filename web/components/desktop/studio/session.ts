@@ -50,7 +50,7 @@ const mountRules = `
 .stage > :is(.instrument,.chassis,.controller) {width:var(--width); box-shadow:inset 0 2px 2px var(--highlight,#ffffff66),inset 0 -2px 2px var(--edge),0 2px 3px #0003;outline:1px solid #0002}
 :host([data-mode=fm1]) .stage > .instrument {box-shadow:none;outline:none}
 :host([data-mode=fm1]) .stage {filter:none}
-:host([data-mode=fm1]) #fm-panel {filter:drop-shadow(0 11px 11px #1117)}
+:host([data-mode=fm1]) .hardware {filter:drop-shadow(0 12px 12px #14181e20)}
 .stage:focus {outline:none}
 .readout {position:sticky;left:0;margin:clamp(14px,1.5vw,24px) auto 0; padding:0 4px; width:min(100%,var(--span));display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;color:var(--studio-ink);font:400 clamp(12px,1vw,16px)/1.45 "IBM Plex Mono",monospace;letter-spacing:.02em;overflow-wrap:anywhere}
 .readout #live-status {color:var(--studio-ink)}

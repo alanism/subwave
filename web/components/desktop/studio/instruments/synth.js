@@ -1,13 +1,16 @@
 // Adapted from https://uiux-nonhumanintelligence.web.app/UIUX/studies/op-1/
 // The original device geometry and material rules live inside a shadow root.
+import { synthFinish } from './synth-finish';
+
 export const template = String.raw`<style>
+${synthFinish}
 [hidden]{display:none!important}
 .instrument #note-readout{font-size:clamp(16px,1.4vw,22px)}
 .instrument[data-key-hints=false] .hint{visibility:hidden}
 .round-cap small{color:var(--ink)}
 .record .round-cap small{color:#202124}
 @font-face{font-family:Plex;src:local('IBM Plex Sans'),local('IBM Plex Sans Regular');font-weight:100 900}
-:host{color-scheme:dark;--canvas:#202124;--text:#ededeb;--muted:#a6a8a8;--line:#414346;--blue:#25aeec;--green:#05d68b;--orange:#ff682d;--white:#fafaf5;--sans:Plex,'Arial Narrow','Helvetica Neue',Arial,sans-serif;--mono:'IBM Plex Mono',Consolas,monospace}
+:host{color-scheme:dark;--canvas:#202124;--text:#ededeb;--muted:#a6a8a8;--line:#414346;--sans:Plex,'Arial Narrow','Helvetica Neue',Arial,sans-serif;--mono:'IBM Plex Mono',Consolas,monospace}
 *{box-sizing:border-box}
 :host{margin:0;background:var(--canvas);color:var(--text);font:14px var(--sans);min-width:280px}
 button,a,summary,[role=slider]{-webkit-tap-highlight-color:transparent}
@@ -19,8 +22,8 @@ a{color:inherit;text-decoration:none}
 .mark:before,.mark:after{content:'';position:absolute;background:currentColor}
 .mark:before{width:1px;height:31px;left:10px;top:-5px}
 .mark:after{height:1px;width:31px;top:10px;left:-5px}
-.instrument{--well:#dddeda;--cap:#eeefeb;--ink:#555c61;--rim:#5e6264;--edge:#b6bbb8;--lift:0 3px 0 #bdc2c0,0 8px 10px #242d3330,inset 0 1px 2px #ffffff;--lift-lo:0 1px 0 #b6bbb8,0 2px 3px #242d3320;position:relative;background:#dce0dc;border-radius:22px;min-width:1050px;width:100%;aspect-ratio:2.8;padding:18px 49px 18px 18px;color:var(--ink);box-shadow:inset 0 2px 2px #fff9,inset 0 -2px 2px #9aa29f,0 3px 0 #868d89,0 24px 30px #0004,0 45px 70px #0002;user-select:none;color-scheme:light}
-.instrument[data-finish=obsidian]{--well:#35383b;--cap:#4b4f51;--ink:#d3d8d8;--rim:#171a1c;--edge:#25292c;--lift:0 3px 0 #25292b,0 8px 10px #0005,inset 0 1px 2px #fff3;--lift-lo:0 1px 0 #25292b,0 2px 3px #0003;background:#33373a;box-shadow:inset 0 2px 2px #fff3,inset 0 -2px 2px #141719,0 3px 0 #17191b,0 24px 30px #0005,0 45px 70px #0003}
+.instrument{position:relative;background:var(--case);border-radius:22px;min-width:1050px;width:100%;aspect-ratio:2.8;padding:18px 49px 18px 18px;color:var(--ink);box-shadow:inset 0 2px 2px #fff9,inset 0 -2px 2px #9aa29f,0 3px 0 #868d89,0 24px 30px #0004,0 45px 70px #0002;user-select:none;color-scheme:light}
+.instrument[data-finish=obsidian]{box-shadow:inset 0 2px 2px #fff3,inset 0 -2px 2px #141719,0 3px 0 #17191b,0 24px 30px #0005,0 45px 70px #0003}
 .hardware{height:100%;display:grid;grid-template-rows:39fr 17fr 44fr;gap:3px;background:var(--rim);border:1px solid var(--rim);border-radius:6px;overflow:hidden}
 .top-band{display:grid;grid-template-columns:12fr 12fr 24fr repeat(4,13fr);gap:3px;min-height:0}
 .cell{background:var(--well);border-radius:3px;position:relative;min-width:0;min-height:0}
@@ -33,7 +36,7 @@ a{color:inherit;text-decoration:none}
 .master-button[aria-pressed=true]{color:#1088b9}
 .mini-status{display:flex;align-items:center;justify-content:space-around;font:9px/1.5 var(--mono);text-align:center}
 .mini-status strong{font-weight:500;font-size:15px}
-.oled{background:#0c1011;border-radius:3px;padding:12px 14px;color:#d8e7e8;box-shadow:inset 0 1px 6px #000;position:relative;overflow:hidden}
+.oled{background:var(--oled);border-radius:3px;padding:12px 14px;color:var(--oled-ink);box-shadow:inset 0 1px 6px #000;position:relative;overflow:hidden}
 .oled-top,.oled-bottom{display:flex;justify-content:space-between;gap:8px;font:9px var(--mono);letter-spacing:.4px;position:relative;z-index:2}
 .oled-top{color:var(--blue)}
 .oled-bottom{position:absolute;bottom:11px;left:14px;right:14px;color:#9aabaa}
@@ -70,7 +73,7 @@ a{color:inherit;text-decoration:none}
 .op-row-b .op-cell{position:absolute;top:0;width:calc(100% / 14);height:100%;box-shadow:0 0 0 1px var(--rim)}
 .op-cap{display:block;border-radius:999px;background:var(--cap);box-shadow:var(--lift);transition:transform .06s ease,box-shadow .06s ease;pointer-events:none}
 .op-row-w .op-cap{width:65%;height:86%;display:grid;align-content:end;padding-bottom:12px;text-align:center;font:8px var(--mono)}
-.op-row-b .op-cap{width:62%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:#22272b;box-shadow:inset 0 1px 2px #ffffff24,0 3px 0 #0b0f12,0 7px 9px #24313a40;color:#c4cacb;font:8px var(--mono)}
+.op-row-b .op-cap{width:62%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--accidental);box-shadow:inset 0 1px 2px #ffffff24,0 3px 0 #0b0f12,0 7px 9px #24313a40;color:#c4cacb;font:8px var(--mono)}
 .op-cell[data-down=true] .op-cap{transform:translateY(2px) scale(.97);box-shadow:var(--lift-lo);background:var(--blue);color:#092c3d}
 .op-cell .n{position:absolute;bottom:3px;font:7px var(--mono);color:var(--ink);pointer-events:none}
 .end-strip{position:absolute;right:13px;top:25px;bottom:24px;width:22px;display:flex;align-items:center;flex-direction:column;justify-content:space-between}
@@ -127,10 +130,10 @@ kbd{font:10px var(--mono);padding:2px 4px;background:#333639;border:1px solid #5
 </div>
 <svg class="screen-graphic" id="waveform" viewBox="0 0 240 94" aria-hidden="true">
 <path d="M0 47H240M0 22H240M0 72H240" stroke="#253033" fill="none" stroke-width=".5"/>
-<path id="wave-path" d="M0 47L20 27L40 67L60 27L80 67L100 27L120 67L140 27L160 67L180 27L200 67L220 27L240 47" stroke="#25aeec" fill="none" stroke-width="1.5"/>
+<path id="wave-path" d="M0 47L20 27L40 67L60 27L80 67L100 27L120 67L140 27L160 67L180 27L200 67L220 27L240 47" stroke="var(--blue)" fill="none" stroke-width="1.5"/>
 </svg>
 <svg class="screen-graphic" id="tape-reels" viewBox="0 0 240 94" aria-hidden="true" hidden>
-<g fill="none" stroke="#d8e7e8" stroke-width="1.3">
+<g fill="none" stroke="var(--oled-ink)" stroke-width="1.3">
 <g class="reel" style="transform-origin:61px 44px">
 <circle cx="61" cy="44" r="32"/>
 <circle cx="61" cy="44" r="8"/>

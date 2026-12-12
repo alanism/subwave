@@ -1,6 +1,6 @@
 # FM-1 resources for Subwave Studio
 
-Studio runs the emulated FM-1 locally on the audio thread. It uses a second instance of the same WebAssembly module for the LCD, LED and panel controls. The interface never flashes a device. The regular Studio MIDI route carries performance messages only.
+Studio runs the emulated FM-1 locally on the audio thread. A second instance supplies hit testing and encoder IDs. The Studio panel uses the same geometry and displays live LCD and LED data with the shared Synth finishes. The interface never flashes a device. The regular Studio MIDI route carries performance messages only.
 
 ## Bundled material
 

@@ -1,5 +1,7 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
+import { displayColors } from './instruments/fm1-panel';
+import { oled } from './instruments/synth-finish';
 import { changes, dx7Bank, stereoWave, stockSectors, voiceNames } from './fm1-data';
 
 test('FM-1 accepts packed DX7 banks and verifies both framing and Yamaha checksum', () => {
@@ -66,4 +68,22 @@ test('FM-1 take contains interleaved 44.1 kHz signed stereo PCM including a part
   assert.equal(wave.readUInt32LE(40), 12);
   assert.equal(wave.readInt16LE(44), -100);
   assert.equal(wave.readInt16LE(54), -8);
+});
+
+test('FM-1 maps V15 ink, field and scope to the Synth palette while preserving color-coded displays', () => {
+  const pixels = (stock: boolean) => {
+    const bytes = new Uint8Array(displayColors(stock).buffer);
+    return (pixel: number) => Array.from(bytes.subarray(pixel * 4, pixel * 4 + 3));
+  };
+  const v15 = pixels(true),
+    raw = pixels(false);
+  assert.deepEqual(v15(0), oled.ink);
+  assert.deepEqual(v15(0x7bcf), oled.background);
+  assert.deepEqual(v15(0xffe0), oled.trace);
+  // A partially covered pixel should still have a blue hue.
+  const [r, g, b] = v15(0x9ccb);
+  assert.ok(r! < g! && g! < b!);
+  assert.deepEqual(v15(0x05ec), raw(0x05ec));
+  assert.deepEqual(raw(0xffe0), [255, 255, 0]);
+  assert.deepEqual(raw(0), [0, 0, 0]);
 });

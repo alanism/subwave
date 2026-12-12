@@ -202,7 +202,7 @@ export function mount(dom, host) {
       void remember(engine, changes(baseline, data.flash));
     }
     if (data.type === 'frame') {
-      panel.frame(data);
+      panel.frame(data, engine === 'stock');
       clock = data.ms;
       if (releaseHomeAt && clock >= releaseHomeAt) {
         send({ type: 'key', id: 8, down: false });

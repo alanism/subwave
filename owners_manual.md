@@ -1,6 +1,6 @@
 # Subwave owner’s manual
 
-**Linux desktop edition · version 1.8.0 · Original + Enochian**
+**Linux desktop edition · version 1.8.1 · Original + Enochian**
 
 Subwave plays music saved on your computer. It also searches YouTube, downloads MP3s and organizes them into separate genre radio stations. You can also listen to live internet radio. Your local station service starts with the app. You do not need an admin login or a separately configured server.
 

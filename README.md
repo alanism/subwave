@@ -10,7 +10,7 @@ This desktop edition is developed from [perminder-klair/subwave](https://github.
 
 ## Studio
 
-On Linux desktop **1.8.0**, press **Ctrl+2** or choose **Studio** in either skin. Turn on **Sound** to play Synth, MIDI Keys or MIDI Pads, or open DJ and mix two local songs. Choose **Sample** on a recent YouTube download or a deck to cut a stereo loop, trigger it from a pad and save it as WAV. **Beat Sync** matches tempo and lines up the decks. Choose **Mix this playlist** to preview and edit transitions, take over on the decks or export a continuous MP3 and CUE sheet. Studio saves one project locally. The [Studio guide](owners_manual.md#play-and-mix-in-studio) covers the note recorder, scenes, optional MIDI ports and controller mappings. All instruments share the player's volume and mute.
+On Linux desktop **1.8.1**, press **Ctrl+2** or choose **Studio** in either skin. Turn on **Sound** to play Synth, MIDI Keys or MIDI Pads, or open DJ and mix two local songs. Choose **Sample** on a recent YouTube download or a deck to cut a stereo loop, trigger it from a pad and save it as WAV. **Beat Sync** matches tempo and lines up the decks. Choose **Mix this playlist** to preview and edit transitions, take over on the decks or export a continuous MP3 and CUE sheet. Studio saves one project locally. The [Studio guide](owners_manual.md#play-and-mix-in-studio) covers the note recorder, scenes, optional MIDI ports and controller mappings. All instruments share the player's volume and mute.
 
 **[M-VAVE FM-1](owners_manual.md#play-the-m-vave-fm-1)** runs inside Studio with the original V15 firmware and 128 factory sounds. Play it from the panel, computer keyboard or MIDI. Load a DX7 bank and record a stereo WAV. Scintilla, SID and Dock are available on demand. See the [emulator and firmware notices](desktop/assets/fm1/README.md).
 
@@ -134,7 +134,7 @@ Open **Subwave** from Apps. For updates, quit the app, build the new version and
 
 ## Agent control
 
-Desktop **1.8.0** includes **Help → Agent controls (Aya / Hermes)**, a local browser page backed by the same 29 tools as the bundled `subwave-agent` JSON/MCP helper. Agents can search existing songs or YouTube, download and inspect MP3 jobs, add genre copies, edit playlists, search and save live radio presets, and control the real native player.
+Desktop **1.8.1** includes **Help → Agent controls (Aya / Hermes)**, a local browser page backed by the same 29 tools as the bundled `subwave-agent` JSON/MCP helper. Agents can search existing songs or YouTube, download and inspect MP3 jobs, add genre copies, edit playlists, search and save live radio presets, and control the real native player.
 
 Hermes connects through local stdio MCP. Aya, the OpenAI dot, uses the local page or command through its connected-computer access. See [setup, examples and the tool catalog](docs/agents.md). Keep Subwave open; local computer access is required for Aya to reach this installation.
 

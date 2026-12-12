@@ -1,12 +1,89 @@
-// UI uses the same FM-1 panel, LCD pixels and hit regions as fm1-emu.
-// See desktop/assets/fm1/LICENSE (Joakim Eriksson, MIT).
+// fm1-emu's 1280 × 820 FM-1 geometry and matrix IDs. Its panel_hit and
+// panel_enc_id still own input. See desktop/assets/fm1/LICENSE (Joakim Eriksson, MIT).
+import { oled, synthFinish } from './synth-finish';
+
+const notes = "awsedftgyhujkolp;'";
+const knobs = [
+  ['SELECT', 250, 135],
+  ['PRESETS', 110, 295],
+  ['ALGORITHM', 250, 295],
+  ['KNOB 1', 935, 120, 'blue'],
+  ['KNOB 2', 1027, 120, 'green'],
+  ['KNOB 3', 1119, 120, 'white'],
+  ['KNOB 4', 1211, 120, 'orange'],
+  ['MASTER', 110, 135],
+];
+const buttons = [
+  'OCT −',
+  'OCT +',
+  'FX',
+  'SCL',
+  'ENV',
+  'LFO',
+  'EDIT',
+  'GLO',
+  'HOME',
+  'SAVE',
+  'ARP',
+  'SEQ',
+  'PLAY',
+  'REC',
+];
+const whiteKeys = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
+
+function surface() {
+  const dials = knobs.map(
+    ([label, x, y, role]) =>
+      `<div class="dial${role ? ' color' : ''}" style="left:${x}px;top:${y}px;--role:var(--${role || 'cap'})"><span>${label}</span><i></i></div>`,
+  );
+  const pads = buttons.map((label, id) => {
+    const x = id < 2 ? 62 + 124 * id : 906 + 58 * ((id - 2) % 6);
+    const y = id < 2 ? 398 : id < 8 ? 232 : 308;
+    return `<div class="fm-button${id < 2 ? ' oct' : ''}" data-key="${id}" style="left:${x}px;top:${y}px">${label}</div>`;
+  });
+  const keys = Array.from({ length: 27 }, (_, n) => {
+    const index = whiteKeys.findIndex(k => k >= n);
+    const black = whiteKeys[index] !== n;
+    const label = notes[n - 7]?.toUpperCase() || '';
+    return `<div class="note-key${black ? ' sharp' : ''}" data-key="${n + 14}" style="left:${61 + index * 73 - (black ? 36 : 0)}px"><span>${label}</span></div>`;
+  });
+  return `<div class="keybed"></div><div class="rack"></div>
+    <canvas id="fm-lcd" width="240" height="240"></canvas>
+    ${dials.join('')}${pads.join('')}${keys.join('')}`;
+}
+
 export const template = `<style>
+${synthFinish}
 .fm {display:grid; grid-template-columns:960px 320px; align-items:stretch; gap:28px; font:500 19px/1.38 "IBM Plex Sans",sans-serif; color:var(--studio-ink); user-select:none}
 .fm * {box-sizing:border-box}
 [hidden]{display:none!important}
 .hardware {position:relative;height:615px;align-self:center}
-#fm-panel {display:block; width:960px;height:615px;touch-action:none;border-radius:32px;cursor:pointer;background:#1c2023;outline-offset:3px}
-#fm-panel:focus-visible {outline:3px solid var(--signal)}
+#fm-panel {position:relative;zoom:.75;width:1280px;height:820px;touch-action:none;border-radius:30px;cursor:pointer;outline-offset:4px;background:var(--case);color:var(--ink);font:500 17px/1 "IBM Plex Mono",monospace;box-shadow:inset 0 2px 2px #ffffff66,inset 0 -3px 2px var(--edge),0 3px 5px #0003;outline:1px solid #0002}
+#fm-panel:focus-visible {outline:3px solid var(--blue)}
+#fm-panel > * {position:absolute;pointer-events:none}
+#fm-lcd {left:370px;top:42px;width:480px;height:480px;background:var(--oled);box-shadow:0 0 0 15px var(--accidental),0 0 0 17px var(--rim),0 3px 4px 18px #0002;border-radius:5px}
+.keybed,.rack {background:var(--well);border:2px solid var(--rim);border-radius:14px}
+.keybed {inset:558px 34px 20px}
+.rack {left:894px;top:219px;width:364px;height:171px}
+.dial {display:grid;place-items:center;transform:translate(-50%,-50%);width:114px;height:114px;border-radius:50%;border:2px solid #7c858c;background:linear-gradient(135deg,#ffffff38,#747d8420)}
+.dial.color {width:86px;height:86px}
+.dial span {position:absolute;bottom:calc(100% + 12px);letter-spacing:1px;white-space:nowrap}
+.dial i {width:69%;aspect-ratio:1;border-radius:50%;background:var(--role);box-shadow:inset 0 2px 3px #ffffff70,0 3px 0 color-mix(in srgb,var(--role) 62%,#455058),0 9px 12px #28343d50}
+.dial i:after {content:'';display:block;margin:13% auto;width:7%;height:62%;background:var(--ink);border-radius:10px;transform-origin:50% 60%;transform:rotate(var(--angle,0deg))}
+.dial.color i:after {background:#17344540;box-shadow:inset 1px 0 2px #0002}
+.dial.grab {border-color:var(--blue)}
+.fm-button,.note-key {background:var(--cap);box-shadow:var(--lift);display:grid;place-items:center}
+.fm-button {width:50px;height:64px;border-radius:9px;font-size:16px;letter-spacing:-.5px}
+.fm-button.oct {width:112px;height:44px;font-size:18px;letter-spacing:1px}
+.fm-button[data-key="13"] {background:var(--orange);color:#192125;box-shadow:inset 0 1px 2px #ffbc9d,0 3px 0 #c8542a,0 7px 10px #242d3340}
+.fm-button[data-key="12"] {--lamp:var(--green)}
+.note-key {width:62px;height:106px;top:680px;border-radius:32px}
+.note-key.sharp {height:94px;top:574px;background:var(--accidental);color:#f0f1ed;box-shadow:inset 0 1px 2px #ffffff24,0 3px 0 #0b0f12,0 7px 9px #24313a40}
+.note-key span:empty {height:28px;width:4px;background:currentColor;opacity:.4;border-radius:4px}
+[data-key]:after {content:'';position:absolute;bottom:13%;width:8px;height:8px;border-radius:50%;background:var(--lamp,var(--blue));opacity:var(--led,0);box-shadow:0 0 6px var(--lamp,var(--blue))}
+#fm-panel [data-down] {transform:translateY(3px);box-shadow:var(--lift-lo);background:var(--blue);color:#092c3d}
+#fm-panel [data-key="12"][data-down] {background:var(--green)}
+#fm-panel [data-key="13"][data-down] {background:var(--orange);color:#fff}
 .controls{display:flex;flex-direction:column;gap:17px;justify-content:center;min-width:0}
 .head,.pair,.row{display:flex;align-items:center;justify-content:space-between;gap:9px}
 h2{font-size:44px;letter-spacing:-2px;line-height:1.08;margin:4px 0 0;color:var(--black);font-weight:600}
@@ -18,15 +95,15 @@ button:enabled:hover,select:hover{border-color:var(--signal)}
 button:disabled {opacity:.42;cursor:default}
 #power{min-width:127px;background:var(--studio-ink);color:var(--paper);display:flex;align-items:center;gap:9px;justify-content:center}
 #power:before,#capture:before{content:'';display:inline-block;width:10px;height:10px;background:var(--signal);border-radius:50%}
-#power[data-live=yes]:before{background:#61d68b;box-shadow:0 0 7px #48cd8177}
-#capture:before{background:#e84037;margin-right:8px}
-#capture[data-live=yes]{background:#be2d2d;color:white}
+#power[data-live=yes]:before{background:var(--green);box-shadow:0 0 7px #05d68b77}
+#capture:before{background:var(--orange);margin-right:8px}
+#capture[data-live=yes]{background:var(--orange);color:#192125}
 #capture[data-live=yes]:before{border-radius:1px;background:white}
 .note {font-size:17px;line-height:1.34;min-height:48px;margin:8px 0 0}
-#screen {position:absolute;inset:5.1% 33.6% 36.5% 28.9%;background:#11191c;color:#e6ece9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:0;border-radius:0;outline-offset:-5px;font-family:"IBM Plex Mono",monospace}
+#screen {position:absolute;left:277.5px;top:31.5px;width:360px;height:360px;background:var(--oled);color:var(--oled-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:0;border-radius:0;outline-offset:-5px;font-family:"IBM Plex Mono",monospace}
 #screen b{font-size:50px;letter-spacing:-2px;line-height:1}
 #screen span{font-size:18px;font-weight:400;letter-spacing:0}
-#screen .symbol{color:#ff7844;font-size:43px;line-height:1.2}
+#screen .symbol{color:var(--orange);font-size:43px;line-height:1.2}
 #screen:hover .symbol {color:white}
 #screen small{font-size:14px;letter-spacing:3px}
 #sound-group{min-height:140px}
@@ -40,7 +117,7 @@ button:disabled {opacity:.42;cursor:default}
 </style>
 <section class="instrument fm" aria-label="M-VAVE FM-1">
 <div class="hardware">
-<canvas id="fm-panel" width="1280" height="820" aria-label="FM-1 controls and keyboard. Play with A W S E D F T G Y H U J K. Z and X change octave." tabindex="0"></canvas>
+<div id="fm-panel" role="group" aria-label="FM-1 controls and keyboard. Play with A W S E D F T G Y H U J K. Z and X change octave." tabindex="0">${surface()}</div>
 <button id="screen" aria-label="Start FM-1"><small>M-VAVE</small><b>FM-1</b><span class="symbol">⏻</span><span id="prompt">Press to play</span></button>
 </div>
 <div class="controls">
@@ -61,7 +138,6 @@ button:disabled {opacity:.42;cursor:default}
 </div>
 </section>`;
 
-const notes = "awsedftgyhujkolp;'";
 const shortcuts = {
   z: 0,
   x: 1,
@@ -86,46 +162,87 @@ const arrows = {
   '.': [2, 1],
 };
 
+// Decode RGB565 once per color. Give V15's gray display the Synth OLED
+// contrast, retaining color cues and the alternative firmwares' own graphics.
+export function displayColors(stock) {
+  const rgb = new Uint8ClampedArray(65536 * 4);
+  function tint(index, target, strength) {
+    for (let channel = 0; channel < 3; channel++) {
+      const base = oled.background[channel];
+      rgb[index + channel] = base + (target[channel] - base) * strength;
+    }
+  }
+  for (let p = 0; p < 65536; p++) {
+    const r = ((p >> 11) * 255) / 31,
+      g = (((p >> 5) & 63) * 255) / 63,
+      b = ((p & 31) * 255) / 31,
+      index = p * 4;
+    if (stock && Math.max(r, g, b) - Math.min(r, g, b) < 9) {
+      // V15 uses black ink on a mid-gray field (0x7bcf) and lighter controls.
+      const tone = g < 122 ? (1 - g / 122) ** 1.4 : (g - 122) / 960;
+      tint(index, oled.ink, tone);
+    } else if (stock && Math.abs(r - g) < 15 && g > b && g >= 120) {
+      // Yellow over gray. Chroma tracks the original coverage along the trace.
+      tint(index, oled.trace, (g - b) / 255);
+    } else {
+      rgb[index] = r;
+      rgb[index + 1] = g;
+      rgb[index + 2] = b;
+    }
+    rgb[index + 3] = 255;
+  }
+  return new Uint32Array(rgb.buffer);
+}
+let stockDisplay, firmwareDisplay;
+
 export function frontPanel(dom, host, master, actions) {
-  const canvas = dom.getElementById('fm-panel');
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const panel = dom.getElementById('fm-panel');
+  const display = dom.getElementById('fm-lcd').getContext('2d', { alpha: false });
+  const screen = display.createImageData(240, 240);
+  const pixels = new Uint32Array(screen.data.buffer);
+  const dials = panel.querySelectorAll('.dial');
+  const caps = panel.querySelectorAll('[data-key]');
   const holds = new Map(),
     pointers = new Map();
   const pressed = new Uint8Array(41),
     turns = new Int32Array(7);
+  const leds = new Uint8Array(41);
   let ui,
     request = 0,
     glow = -1;
-  const draw = () => {
+
+  function draw() {
     request = 0;
-    if (!ui || host.signal.aborted || !canvas.isConnected) return;
-    for (let i = 0; i < pressed.length; i++) ui.panel_set(0, i, pressed[i] ? 1 : 0);
-    for (let i = 0; i < 7; i++) ui.panel_set(1, i, turns[i]);
-    ui.panel_set(2, 0, master);
-    for (let i = 0; i < 8; i++) ui.panel_set(3, i, Number(i === glow));
-    const ptr = ui.panel_draw();
-    ctx.putImageData(
-      new ImageData(new Uint8ClampedArray(ui.memory.buffer, ptr, 1280 * 820 * 4), 1280, 820),
-      0,
-      0,
-    );
-  };
+    if (host.signal.aborted || !panel.isConnected) return;
+    caps.forEach((cap, id) => {
+      cap.toggleAttribute('data-down', pressed[id] > 0);
+      cap.style.setProperty('--led', String(leds[id] / 100));
+    });
+    dials.forEach((knob, id) => {
+      const angle = id === 7 ? -135 + (270 * master) / 1023 : turns[id] * 18;
+      knob.style.setProperty('--angle', angle + 'deg');
+      knob.classList.toggle('grab', id === glow);
+    });
+  }
   function paint() {
     if (!request) request = requestAnimationFrame(draw);
   }
-  function theme() {
-    ui?.panel_theme(dom.querySelector('.fm').dataset.finish === 'obsidian' ? 2 : 1);
-    paint();
-  }
-  const observer = new MutationObserver(theme);
-  observer.observe(dom.querySelector('.fm'), {
-    attributes: true,
-    attributeFilter: ['data-finish'],
-  });
-  function frame(data) {
-    if (data.lcd) new Uint16Array(ui.memory.buffer, ui.panel_lcd(), 240 * 240).set(data.lcd);
-    new Float32Array(ui.memory.buffer, ui.panel_leds(), 41).set(data.leds);
-    paint();
+  function frame(data, stock) {
+    if (data.lcd) {
+      const colors = stock
+        ? (stockDisplay ??= displayColors(true))
+        : (firmwareDisplay ??= displayColors(false));
+      for (let i = 0; i < pixels.length; i++) pixels[i] = colors[data.lcd[i]];
+      display.putImageData(screen, 0, 0);
+    }
+    // LEDs are multiplexed. A fully lit LED is on for about 8% of a scan.
+    for (let id = 0; id < 41; id++) {
+      const value = Math.round(Math.sqrt(Math.min(1, data.leds[id] / 0.08)) * 100);
+      if (leds[id] !== value) {
+        leds[id] = value;
+        paint();
+      }
+    }
   }
   function release(source) {
     const id = holds.get(source);
@@ -144,7 +261,7 @@ export function frontPanel(dom, host, master, actions) {
     for (const source of holds.keys()) release(source);
     pointers.clear();
     glow = -1;
-    if (ui) new Float32Array(ui.memory.buffer, ui.panel_leds(), 41).fill(0);
+    leds.fill(0);
     paint();
   }
   function turn(id, delta) {
@@ -159,7 +276,7 @@ export function frontPanel(dom, host, master, actions) {
     paint();
   }
   function at(e) {
-    const r = canvas.getBoundingClientRect();
+    const r = panel.getBoundingClientRect();
     return (
       ui?.panel_hit(
         ((e.clientX - r.left) * 1280) / r.width,
@@ -167,12 +284,12 @@ export function frontPanel(dom, host, master, actions) {
       ) ?? -1
     );
   }
-  canvas.onpointerdown = e => {
+  panel.onpointerdown = e => {
     if (e.button !== 0) return;
     const hit = at(e);
     if (hit < 0) return;
-    canvas.focus({ preventScroll: true });
-    canvas.setPointerCapture(e.pointerId);
+    panel.focus({ preventScroll: true });
+    panel.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { hit, start: e.clientY });
     if (hit >= 100) press(e.pointerId, hit - 100);
     else {
@@ -180,7 +297,7 @@ export function frontPanel(dom, host, master, actions) {
       paint();
     }
   };
-  canvas.onpointermove = e => {
+  panel.onpointermove = e => {
     const p = pointers.get(e.pointerId);
     if (!p) return;
     if (p.hit >= 114 && p.hit <= 140) {
@@ -198,16 +315,16 @@ export function frontPanel(dom, host, master, actions) {
       }
     }
   };
-  canvas.onpointerup =
-    canvas.onlostpointercapture =
-    canvas.onpointercancel =
+  panel.onpointerup =
+    panel.onlostpointercapture =
+    panel.onpointercancel =
       e => {
         pointers.delete(e.pointerId);
         release(e.pointerId);
         glow = -1;
         paint();
       };
-  canvas.addEventListener(
+  panel.addEventListener(
     'wheel',
     e => {
       const id = at(e);
@@ -242,7 +359,6 @@ export function frontPanel(dom, host, master, actions) {
   });
   document.addEventListener('keyup', e => release(e.code), { capture: true, signal: host.signal });
   host.signal.addEventListener('abort', () => {
-    observer.disconnect();
     cancelAnimationFrame(request);
   });
   return {
@@ -251,11 +367,11 @@ export function frontPanel(dom, host, master, actions) {
       if (host.signal.aborted) return;
       ui = result.instance.exports;
       ui.panel_board(0);
-      theme();
+      paint();
     },
     frame,
     clear,
     master: () => master,
-    focus: () => canvas.focus({ preventScroll: true }),
+    focus: () => panel.focus({ preventScroll: true }),
   };
 }
