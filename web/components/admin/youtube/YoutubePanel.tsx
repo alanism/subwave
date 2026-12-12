@@ -158,6 +158,7 @@ export default function YoutubePanel() {
         </div>
         {(job.state === 'ready' || job.state === 'importing' || job.state === 'imported') && <div className={styles.downloadActions}>
           {desktop && <DesktopAction label={job.copies.length ? 'Play' : 'Add & play'} disabled={desktop.busy || job.state === 'importing'} onClick={() => void desktop.playDownload(job.id).catch(() => {})} />}
+          {desktop && <DesktopAction label="Sample" disabled={job.state === 'importing'} onClick={() => desktop.sampleDownload(job)} />}
           <DesktopAction label={saveBusy.has(job.id) ? 'Preparing MP3' : 'Save MP3'} disabled={saveBusy.has(job.id)} onClick={() => void saveMp3(job)} />
           <AddSong job={job} routes={routes} stations={stations} disabled={!canAdd || add.isPending || job.state === 'importing'} onAdd={stationId => add.mutate({ id: job.id, stationId })} />
         </div>}

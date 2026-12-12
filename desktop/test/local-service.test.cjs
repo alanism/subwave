@@ -26,6 +26,29 @@ function api(station) {
     const value = await response.json(); if (!response.ok) throw new Error(value.error); return value;
   };
 }
+test('Studio streams catalog audio by range without changing the receiver selection', async t => {
+  const { root, files, options } = await fixture(t);
+  const station = await startLocalStation(options);
+  t.after(async () => { await station.close(); await rm(root, { recursive: true, force: true }); });
+  await station.importFiles(files.slice(0, 1));
+  const { allTracks, selected } = await api(station)('/local/library');
+  const id = allTracks[0].id;
+  const bytes = await readFile(await station.library.path(id));
+  const url = station.origin + '/api/local/tracks/' + id + '/audio';
+  const read = (range, path = url) => fetch(path, { headers: { Authorization: 'Bearer ' + token, ...(range && { Range: range }) } });
+  assert.equal((await fetch(url)).status, 401);
+  assert.equal((await read(null, url.replace(id, '0'.repeat(32)))).status, 404);
+  assert.deepEqual(Buffer.from(await (await read()).arrayBuffer()), bytes);
+  for (const [range, start, end] of [['bytes=0-49', 0, 50], ['bytes=100-', 100, bytes.length], ['bytes=-24', bytes.length - 24, bytes.length]]) {
+    const response = await read(range);
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get('content-range'), `bytes ${start}-${end - 1}/${bytes.length}`);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes.subarray(start, end));
+  }
+  for (const range of ['bytes=100-1', 'bytes=99999999-', 'bytes=1-2,4-5']) assert.equal((await read(range)).status, 416);
+  assert.equal(station.library.selected, selected);
+  assert.equal(station.radio.listeners, 0);
+});
 test('real local station: formats, persistent playlists, genres, corrupt file isolation and private HTTP', { timeout: 30_000 }, async t => {
   const { root, files, options } = await fixture(t);
   const originals = await Promise.all(files.map(file => readFile(file)));

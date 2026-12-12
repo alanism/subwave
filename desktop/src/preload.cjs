@@ -1,9 +1,11 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-const panels = ['youtube', 'library', 'stations', 'settings', 'radio'];
+const panels = ['youtube', 'library', 'stations', 'settings', 'radio', 'studio'];
 
 // Narrow capabilities only: no arbitrary IPC, paths, commands or filesystem.
 contextBridge.exposeInMainWorld('desktopPlayer', {
+  connectMidi: () => navigator.userActivation.isActive
+    ? ipcRenderer.invoke('player:connect-midi') : Promise.resolve(false),
   skin: () => ipcRenderer.invoke('player:skin'),
   skinChanged: skin => { if (['classic', 'enochian'].includes(skin)) ipcRenderer.send('player:skin-changed', skin); },
   onSkin: callback => {

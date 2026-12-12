@@ -19,8 +19,8 @@ function log(event, detail = '') {
   try { appendFileSync(logPath, `${new Date().toISOString()} ${event} ${detail}\n`); } catch { /* do not prevent playback */ }
 }
 const config = new ConfigStore(join(dataDir, 'preferences.json'));
-const panels = new Set(['youtube', 'library', 'stations', 'settings', 'radio']);
-const panelFromArgs = args => args.includes('--radio') ? 'radio' : args.includes('--settings') ? 'settings' : args.includes('--youtube') ? 'youtube' : args.includes('--library') ? 'library' : args.includes('--stations') ? 'stations' : null;
+const panels = new Set(['youtube', 'library', 'stations', 'settings', 'radio', 'studio']);
+const panelFromArgs = args => args.includes('--studio') ? 'studio' : args.includes('--radio') ? 'radio' : args.includes('--settings') ? 'settings' : args.includes('--youtube') ? 'youtube' : args.includes('--library') ? 'library' : args.includes('--stations') ? 'stations' : null;
 let currentPanel = panelFromArgs(process.argv);
 let player, runtime, gateway, local, agent, musicDir, openingFiles, quitting = false, shutdownStarted = false;
 let agentReady = false;
@@ -58,7 +58,24 @@ function guardWindow(window, allowed) {
   });
   window.webContents.on('will-redirect', (event, url) => { if (!allowed(url)) event.preventDefault(); });
   window.webContents.on('will-attach-webview', event => event.preventDefault());
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  // Chromium reports even requestMIDIAccess({sysex:false}) as midiSysex
+  // here. Consume a single request from the same local top-level document
+  // immediately after Connect MIDI. Do not grant persistent origin access.
+  let midiDeadline = 0;
+  window.webContents.on('did-start-navigation', () => { midiDeadline = 0; });
+  ipcMain.handle('player:connect-midi', event => {
+    if (!local || !trusted(event) || event.sender.getURL() !== gateway.origin + '/listen') return false;
+    midiDeadline = performance.now() + 1500;
+    return true;
+  });
+  window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (!['midi', 'midiSysex'].includes(permission)) return callback(false);
+    const allow = !!local && !!gateway && !!contents && contents === player?.webContents &&
+      !contents.isDestroyed() && details.isMainFrame && contents.getURL() === gateway.origin + '/listen' &&
+      details.requestingUrl === contents.getURL() && performance.now() < midiDeadline;
+    midiDeadline = 0;
+    callback(allow);
+  });
   window.webContents.session.setPermissionCheckHandler(() => false);
   window.webContents.on('render-process-gone', (_event, details) => log('renderer-exited', details.reason));
   window.webContents.on('preload-error', (_event, _path, error) => log('preload-error', error.message));
@@ -111,6 +128,7 @@ function buildMenu() {
       { label: 'Next track', accelerator: 'CommandOrControl+Right', enabled: !!local, click: () => playerCommand('next') },
       { label: 'Mute / Unmute', accelerator: 'CommandOrControl+M', enabled: !!local, click: () => playerCommand('toggle-mute') },
       { type: 'separator' },
+      { label: 'Studio', accelerator: 'CommandOrControl+2', enabled: !!local, click: () => showPanel('studio') },
       { label: 'Library', accelerator: 'CommandOrControl+L', click: () => showPanel('library') },
       { label: 'New playlist…', accelerator: 'CommandOrControl+N', enabled: !!local, click: () => playerCommand('new-playlist') },
       { label: 'Internet radio', accelerator: 'CommandOrControl+I', click: () => showPanel('radio') },
@@ -222,7 +240,8 @@ async function boot() {
   guardWindow(player, url => { try { return new URL(url).origin === gateway.origin; } catch { return false; } });
   if (process.env.SUBWAVE_DESKTOP_DATA_DIR) player.on('page-title-updated', event => { event.preventDefault(); player.setTitle('Subwave — Test library'); });
   player.webContents.session.on('will-download', (_event, item) => {
-    item.setSaveDialogOptions({ title: 'Save MP3', defaultPath: join(app.getPath('music'), item.getFilename()), filters: [{ name: 'MP3 audio', extensions: ['mp3'] }] });
+    const wav = /\.wav$/i.test(item.getFilename());
+    item.setSaveDialogOptions({ title: wav ? 'Save loop as WAV' : 'Save MP3', defaultPath: join(app.getPath('music'), item.getFilename()), filters: [{ name: wav ? 'WAV audio' : 'MP3 audio', extensions: [wav ? 'wav' : 'mp3'] }] });
   });
   player.on('close', () => {
     if (!player.isMaximized() && !player.isFullScreen()) void config.save({ bounds: { width: player.getBounds().width, height: player.getBounds().height } }).catch(error => log('preferences-error', error.message));

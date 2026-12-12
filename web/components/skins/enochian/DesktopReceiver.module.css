@@ -76,3 +76,9 @@
 @media(max-height:560px) { .room { justify-content:flex-start; padding-top:28px; }.fineVolume { margin-top:18px; } }
 
 .displayBottom > span:first-child { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }.displayBottom > span:last-child { flex-shrink:0; }
+
+@media(max-width:520px) {
+  .functionKeys { padding:0 42px; }
+  .functionKeys :global(.ilk-col) { gap:2px; }
+  .functionKeys :global(.ilk-sock) { zoom:.62; }
+}

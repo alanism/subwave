@@ -5,6 +5,8 @@ import { basename, extname, join } from 'node:path';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { LocalLibrary, DEFAULT_GENRES } from './library.js';
 import { radioUrl, searchInternetRadio, type OpenRadio } from './internet-radio.js';
+import { createStudioAudio } from './studio-audio.js';
+import { streamDeck } from './deck-audio.js';
 import { LocalRadio } from './radio.js';
 import { YoutubeImports, youtubeLibraryFolder } from '../../controller/src/music/youtube/service.js';
 import { runProcess, type RunProcess, type ProcessOptions } from '../../controller/src/music/youtube/process.js';
@@ -53,6 +55,7 @@ export async function startLocalStation(options: Options) {
   const onExit = (pid: number) => { owned.delete(pid); workerChildren.delete(pid); notify({ type: 'child-exited', pid }); };
   const run: RunProcess = (binary, args, values: ProcessOptions = {}) => (options.run || runProcess)(binary, args, { ...values, onSpawn, onExit });
   const ffmpeg = options.ffmpeg || 'ffmpeg', ffprobe = options.ffprobe || 'ffprobe';
+  const studioAudio = createStudioAudio({ ffmpeg, onSpawn, onExit });
   let radio: LocalRadio | undefined;
   const library = new LocalLibrary({ stateDir: options.stateDir, musicDir: options.musicDir, ffprobe, run,
     onChange: () => notify({ type: 'library-changed', selected: library.selected }) });
@@ -179,6 +182,15 @@ export async function startLocalStation(options: Options) {
         if (route === '/youtube/downloads') { json(res, { jobs: await youtube.list() }); return; }
         if (route === '/youtube/status') { json(res, tools); return; }
         if (route === '/youtube/routing') { json(res, { ...await youtube.routing(), stations: stationRows() }); return; }
+        const deck = /^\/local\/tracks\/([a-f0-9]{32}|yt-[a-f0-9-]{36})\/(audio|beats|sample)$/.exec(route);
+        if (deck) {
+          const id = deck[1]!, download = id.startsWith('yt-');
+          if (!download && !library.track(id)) { json(res, { error: 'Track unavailable' }, 404); return; }
+          const file = download ? (await youtube.file(id.slice(3))).path : await serialize(() => library.path(id));
+          if (deck[2] === 'audio') await streamDeck(file, req.headers.range, res);
+          else await studioAudio(file, deck[2]!, url.searchParams, res);
+          return;
+        }
         const download = /^\/youtube\/downloads\/([a-f0-9-]{36})\/file$/.exec(route);
         if (download) {
           const file = await youtube.file(download[1]!);

@@ -9,7 +9,7 @@ import { usePlayerActions, usePlayerAudio } from '@/components/player/PlayerCore
 import { useSkinSelection } from '@/components/skins/SkinContext';
 import { Button } from '@/components/ui/button';
 import type { DesktopAgentAction, DesktopCommand, DesktopPanel } from '@/lib/desktop';
-import type { DesktopLibrary, DesktopInternetStation, DesktopInternetStationInput } from '@/lib/schemas.generated';
+import type { YoutubeJob, DesktopLibrary, DesktopInternetStation, DesktopInternetStationInput } from '@/lib/schemas.generated';
 import { createPlaybackRequests } from '@/lib/playback-requests';
 import { hasPlayableSource, selectedInternetStation } from '@/lib/local-sources';
 import InternetRadioPanel from './InternetRadioPanel';
@@ -19,8 +19,9 @@ import { LibraryPanel, SettingsPanel, StationsPanel } from './DesktopPanels';
 import styles from './DesktopSurface.module.css';
 
 export { useDesktopSurface } from './DesktopContext';
+const Studio = dynamic(() => import('./studio/Studio'), { loading: () => <p role="status">Opening Studio…</p> });
 const YoutubePanel = dynamic(() => import('@/components/admin/youtube/YoutubePanel'), { loading: () => <p role="status">Opening YouTube…</p> });
-const titles: Record<DesktopPanel, string> = { youtube: 'YouTube & Recent downloads', library: 'Library & Playlists', stations: 'Genre stations', settings: 'Local settings', radio: 'Internet radio' };
+const titles: Record<DesktopPanel, string> = { studio: 'Studio', youtube: 'YouTube & Recent downloads', library: 'Library & Playlists', stations: 'Genre stations', settings: 'Local settings', radio: 'Internet radio' };
 const explain = (error: unknown) => error instanceof Error ? error.message : String(error);
 const operationLabels: Record<LocalCommand['kind'], string> = {
   'save-radio': 'Saving radio preset…', 'remove-radio': 'Removing radio preset…',
@@ -41,6 +42,7 @@ function Surface({ children }: { children: ReactNode }) {
   const skin = useSkinSelection();
   const { play, stop, toggleMute, setVolume, transportIntent, isTunedIn } = usePlayerActions();
   const { audioRef } = usePlayerAudio();
+  const [sampleJob, setSampleJob] = useState<YoutubeJob | null>(null);
   const [panel, setPanel] = useState<DesktopPanel | null>(null);
   const [importing, setImporting] = useState(false);
   const [chosenDestination, setImportDestination] = useState('');
@@ -57,6 +59,7 @@ function Surface({ children }: { children: ReactNode }) {
   const playerButton = useRef<HTMLButtonElement>(null);
   const openPanel = useCallback((next: DesktopPanel | null) => {
     if (next && document.activeElement instanceof HTMLElement && document.activeElement !== document.body && !document.activeElement.closest('[role="dialog"]')) focusReturn.current = document.activeElement;
+    if (next !== 'studio') setSampleJob(null);
     if (next !== 'library') setNewPlaylistRequest(0);
     setPanel(next);
   }, []);
@@ -192,14 +195,19 @@ function Surface({ children }: { children: ReactNode }) {
   const source = library.data?.stations.find(s => s.id === library.data?.selected)?.name
     || library.data?.playlists.find(p => p.id === library.data?.selected)?.name || selectedInternetStation(library.data)?.name || 'Your local music';
   const visibleError = error || (library.error ? explain(library.error) : library.data?.error);
-  const context = { panel, openPanel, library, busy: command.isPending, pendingKind: command.isPending ? command.variables?.kind ?? null : null, importing, importDestination, setImportDestination, newPlaylistRequest, openFiles, run, selectSource, saveRadioPreset, playTrack, playDownload };
+  function restoreFocus(event: Event) {
+    event.preventDefault();
+    (focusReturn.current?.isConnected ? focusReturn.current : playerButton.current)?.focus();
+  }
+  function sampleDownload(job: YoutubeJob) { setSampleJob(job); openPanel('studio'); }
+  const context = { sampleDownload, panel, openPanel, library, busy: command.isPending, pendingKind: command.isPending ? command.variables?.kind ?? null : null, importing, importDestination, setImportDestination, newPlaylistRequest, openFiles, run, selectSource, saveRadioPreset, playTrack, playDownload };
   const operationStatus = command.isPending && command.variables ? operationLabels[command.variables.kind] : notice;
   return <DesktopContext.Provider value={context}>
     <div className={styles.surface} data-skin={skin?.effectiveId}>
       <nav className={styles.toolbar} aria-label="Local music">
         <button ref={playerButton} className={styles.brand} type="button" onClick={() => openPanel(null)}>SUB/WAVE <span>LOCAL</span></button>
         <div className={styles.navButtons}>
-          {(['youtube', 'radio', 'stations', 'library'] as const).map(id => <Button key={id} type="button" variant="outline" aria-haspopup="dialog" aria-expanded={panel === id} onClick={() => openPanel(id)}>{id === 'youtube' ? 'YouTube' : id === 'radio' ? 'Internet radio' : id === 'stations' ? 'Genre stations' : 'Library & Playlists'}</Button>)}
+          {(['studio', 'youtube', 'radio', 'stations', 'library'] as const).map(id => <Button key={id} type="button" variant="outline" aria-haspopup="dialog" aria-expanded={panel === id} onClick={() => openPanel(id)}>{id === 'studio' ? 'Studio' : id === 'youtube' ? 'YouTube' : id === 'radio' ? 'Internet radio' : id === 'stations' ? 'Genre stations' : 'Library & Playlists'}</Button>)}
           <Button type="button" variant="outline" disabled={importing} onClick={() => void openFiles()}>{importing ? 'Importing…' : 'Open files'}</Button>
           {skin?.effectiveId === 'classic' && <Button type="button" variant="outline" disabled={command.isPending || !library.data?.tracks.length} onClick={() => void run({ kind: 'next' }).catch(() => {})}>Next track</Button>}
           <Button type="button" variant="outline" aria-haspopup="dialog" aria-expanded={panel === 'settings'} onClick={() => openPanel('settings')}>Settings</Button>
@@ -211,8 +219,9 @@ function Surface({ children }: { children: ReactNode }) {
       <Dialog.Root open={panel !== null} onOpenChange={open => { if (!open) openPanel(null); }}>
         <Dialog.Portal>
           <Dialog.Overlay className={styles.overlay} />
+          {panel === 'studio' ? <Studio initialDownload={sampleJob} tracks={library.data?.allTracks} onCloseAutoFocus={restoreFocus} /> :
           <Dialog.Content className={styles.dialog} aria-describedby={undefined} onKeyDown={event => event.stopPropagation()}
-            onCloseAutoFocus={event => { event.preventDefault(); (focusReturn.current?.isConnected ? focusReturn.current : playerButton.current)?.focus(); }}>
+            onCloseAutoFocus={restoreFocus}>
             <div className={styles.dialogHeader}><Dialog.Title>{panel ? titles[panel] : ''}</Dialog.Title><Dialog.Close asChild><Button type="button" variant="outline" aria-label="Close local panel">Close · Esc</Button></Dialog.Close></div>
             <div className={styles.panelBody} data-skin={skin?.effectiveId}>
               {visibleError && <div className={styles.alert} role="alert">{visibleError} <button type="button" disabled={command.isPending} onClick={() => { if (selectedInternetStation(library.data)) void selectSource(library.data!.selected, true).catch(() => {}); else void run({ kind: 'rescan' }, 'Library refreshed.').catch(() => {}); }}>Retry / refresh</button></div>}
@@ -223,7 +232,7 @@ function Surface({ children }: { children: ReactNode }) {
               {panel === 'radio' && <InternetRadioPanel />}
               {panel === 'settings' && <SettingsPanel />}
             </div>
-          </Dialog.Content>
+          </Dialog.Content>}
         </Dialog.Portal>
       </Dialog.Root>
     </div>

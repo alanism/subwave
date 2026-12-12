@@ -10,7 +10,7 @@ On the configured Omarchy computer, open **Subwave** from **Apps**. For a portab
 
 The **Skin** menu switches between **Original** and **Enochian**. Appearance inside the player offers the same two skins and their colour themes. Switching skins keeps the current audio element, playback and volume. Your appearance choices and window size survive restarts.
 
-The **Player** menu opens **Library**, **Genre stations**, **YouTube downloads**, **Internet radio** and **Settings** inside the player. Opening or closing a panel keeps playback running. Closing the last window quits the app and stops its local services.
+The **Player** menu opens **Studio**, **Library**, **Genre stations**, **YouTube downloads**, **Internet radio** and **Settings** inside the player. Opening or closing a panel keeps playback running. Closing the last window quits the app and stops its local services.
 
 Desktop 1.4.0 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 25 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets and native playback. See [agent setup and examples](../docs/agents.md).
 
@@ -50,6 +50,7 @@ Playlists, saved radio presets, the selected collection, download records, prefe
 | Action | Shortcut |
 | --- | --- |
 | Show player | Ctrl+1 |
+| Studio | Ctrl+2 |
 | Open audio files | Ctrl+O |
 | Library | Ctrl+L |
 | New playlist | Ctrl+N |
@@ -65,7 +66,15 @@ Playlists, saved radio presets, the selected collection, download records, prefe
 | Cycle skins | S, while the player has focus |
 | Quit | Ctrl+Q |
 
-The existing transport shortcuts and Media Session controls remain available. Launch flags `--library`, `--stations`, `--youtube`, `--radio` and `--settings` open those panels directly.
+The existing transport shortcuts and Media Session controls remain available. Launch flags `--studio`, `--library`, `--stations`, `--youtube`, `--radio` and `--settings` open those panels directly.
+
+## Sampling and beat sync (1.6.0)
+
+**Sample** in Recent YT downloads opens a finished MP3 on deck 1. Either deck also accepts a library ID or a completed download directly. The [playing guide](../owners_manual.md#sample-a-song) covers cuts, pads, WAV export and beat matching.
+
+The local service validates both kinds of IDs against the existing catalogs. The decoder reads an opened MP3 via a child file descriptor on Linux. Tempo analysis uses up to 96 seconds of mono audio at 8 kHz. A sample request decodes up to 60 seconds plus the short overlap used for the join. The service tracks FFmpeg children and stops canceled work. Regular deck playback still uses byte ranges. Only the selected loops are buffered in Studio.
+
+**Beat Sync** locks one deck to the other. The master speed determines the target BPM, and the follower aligns to the nearest beat. A change to the follower's tempo control releases the lock. Manual BPM and beat placement last until you replace the song or close Studio.
 
 ## Runtime requirements
 

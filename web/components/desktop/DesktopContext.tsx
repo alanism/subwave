@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { DesktopLibrary, DesktopInternetStation, DesktopInternetStationInput } from '@/lib/schemas.generated';
+import type { YoutubeJob, DesktopLibrary, DesktopInternetStation, DesktopInternetStationInput } from '@/lib/schemas.generated';
 import type { DesktopPanel } from '@/lib/desktop';
 import type { LocalCommand } from './queries';
 
@@ -21,6 +21,7 @@ export interface DesktopSurfaceContext {
   selectSource: (id: string, start?: boolean) => Promise<void>;
   saveRadioPreset: (station: DesktopInternetStationInput, start?: boolean) => Promise<{ station: DesktopInternetStation }>;
   playTrack: (id: string) => Promise<void>;
+  sampleDownload: (job: YoutubeJob) => void;
   playDownload: (id: string) => Promise<void>;
 }
 export const DesktopContext = createContext<DesktopSurfaceContext | null>(null);

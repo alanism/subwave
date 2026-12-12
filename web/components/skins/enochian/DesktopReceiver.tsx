@@ -70,6 +70,7 @@ export default function DesktopReceiver({ desktop, finish, title, artist, tunedI
           { id: 'stations', label: 'Genres', ariaLabel: 'Genre stations' },
           { id: 'youtube', label: 'YouTube' }, { id: 'radio', label: 'Radio', ariaLabel: 'Internet radio' },
           { id: 'next', label: 'Next', ariaLabel: 'Next track', disabled: desktop.busy || !library?.tracks.length },
+          { id: 'studio', label: 'Studio' },
           { id: 'settings', label: 'Settings' },
         ] as const} onSelect={id => { feedback('thock'); if (id === 'files') void desktop.openFiles(); else if (id === 'next') void desktop.run({ kind: 'next' }).catch(() => {}); else desktop.openPanel(id); }} /></nav>
         <div className={styles.mute}><SourceMute on={muted} finish={finish} onChange={next => { if (next !== muted) { feedback('tick'); onMute(); } }} /><span>MUTE</span></div>

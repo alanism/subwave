@@ -1,0 +1,182 @@
+import { spawn } from 'node:child_process';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
+import type { ServerResponse } from 'node:http';
+import { detectBeatGrid } from './beat-grid.js';
+
+const rate = 44100;
+const fade = Math.round(rate * 0.015);
+const frameBytes = 4; // Stereo signed 16-bit PCM.
+type Decoder = { ffmpeg: string; onSpawn(pid: number): void; onExit(pid: number): void };
+
+async function decode(
+  path: string,
+  engine: Decoder,
+  res: ServerResponse,
+  start: number,
+  seconds: number,
+  mono: boolean,
+) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    if (!(await file.stat()).isFile() || res.destroyed) throw new Error('Track unavailable');
+    // Keep the original file descriptor across validation and decoding. Use
+    // output seeking to preserve gapless MP3 timing, including VBR files.
+    const size = mono ? 16000 : frameBytes * rate;
+    const maxBytes = Math.ceil(seconds * size) + 8192;
+    const child = spawn(
+      engine.ffmpeg,
+      [
+        '-nostdin',
+        '-v',
+        'error',
+        '-threads',
+        '1',
+        '-protocol_whitelist',
+        'file,pipe',
+        '-f',
+        'mp3',
+        '-i',
+        '/proc/self/fd/3',
+        '-ss',
+        start.toFixed(8),
+        '-t',
+        seconds.toFixed(8),
+        '-map',
+        '0:a:0',
+        '-vn',
+        '-ac',
+        mono ? '1' : '2',
+        '-ar',
+        mono ? '8000' : String(rate),
+        '-f',
+        's16le',
+        'pipe:1',
+      ],
+      { detached: true, stdio: ['ignore', 'pipe', 'ignore', file.fd] },
+    );
+    const data: Buffer[] = [];
+    let length = 0;
+    const abort = () => child.kill('SIGKILL');
+    const timeout = setTimeout(abort, 30000);
+    res.once('close', abort);
+    return await new Promise<Buffer>((resolve, reject) => {
+      child.once('spawn', () => {
+        if (child.pid) engine.onSpawn(child.pid);
+      });
+      child.stdout!.on('data', (chunk: Buffer) => {
+        length += chunk.length;
+        if (length > maxBytes) abort();
+        else data.push(chunk);
+      });
+      child.stdout!.once('error', abort);
+      child.once('error', () => reject(new Error('FFmpeg is unavailable.')));
+      child.once('close', code => {
+        if (child.pid) engine.onExit(child.pid);
+        if (code || code === null || length > maxBytes)
+          reject(new Error('Could not read this section of audio.'));
+        else resolve(Buffer.concat(data, length));
+      });
+    }).finally(() => {
+      clearTimeout(timeout);
+      res.off('close', abort);
+    });
+  } finally {
+    await file.close();
+  }
+}
+
+// Crossfade into the audio *before* the downbeat. The first transient and the
+// exact repeat period survive the join. At the file head, use post-roll instead.
+function loopWave(pcm: Buffer, pre: number, frames: number) {
+  const bytes = frames * frameBytes;
+  if (pcm.length < (pre + frames) * frameBytes)
+    throw new Error('Too little audio left. Move Start earlier or shorten the loop.');
+  const wav = Buffer.alloc(44 + bytes);
+  wav.write('RIFF');
+  wav.writeUInt32LE(36 + bytes, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(2, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * frameBytes, 28);
+  wav.writeUInt16LE(frameBytes, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(bytes, 40);
+  const end = (frames + pre) * frameBytes;
+  pcm.copy(wav, 44, pre * frameBytes, end);
+  const post = Math.floor((pcm.length - end) / frameBytes);
+  for (let i = 0; i < fade; i++) {
+    const mix = 0.5 - 0.5 * Math.cos((Math.PI * i) / (fade - 1));
+    for (const channel of [0, 2]) {
+      const offset = i * frameBytes + channel;
+      const head = 44 + offset,
+        tail = head + bytes - fade * frameBytes;
+      if (pre === fade) {
+        wav.writeInt16LE(
+          Math.round((1 - mix) * wav.readInt16LE(tail) + mix * pcm.readInt16LE(offset)),
+          tail,
+        );
+      } else if (post >= fade) {
+        wav.writeInt16LE(
+          Math.round((1 - mix) * pcm.readInt16LE(end + offset) + mix * wav.readInt16LE(head)),
+          head,
+        );
+      } else {
+        wav.writeInt16LE(Math.round(mix * wav.readInt16LE(head)), head);
+        wav.writeInt16LE(Math.round((1 - mix) * wav.readInt16LE(tail)), tail);
+      }
+    }
+  }
+  return wav;
+}
+
+export function createStudioAudio(engine: Decoder) {
+  let running = 0;
+  return async (path: string, action: string, query: URLSearchParams, res: ServerResponse) => {
+    if (running >= 4) throw new Error('Audio processing is busy. Try again shortly.');
+    running++;
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (action === 'beats') {
+        const pcm = await decode(path, engine, res, 0, 96, true);
+        if (res.destroyed) return;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(detectBeatGrid(pcm)));
+        return;
+      }
+      const start = Number(query.get('start')),
+        duration = Number(query.get('duration'));
+      if (
+        !query.get('start') ||
+        !Number.isFinite(start) ||
+        start < 0 ||
+        start > 86400 ||
+        !Number.isFinite(duration) ||
+        duration < 1 ||
+        duration > 60
+      )
+        throw new Error('Choose a valid sample start and length.');
+      const frames = Math.round(duration * rate),
+        first = Math.round(start * rate);
+      const pre = Math.min(first, fade);
+      const decoded = await decode(
+        path,
+        engine,
+        res,
+        (first - pre) / rate,
+        (frames + pre + fade) / rate,
+        false,
+      );
+      if (res.destroyed) return;
+      const wav = loopWave(decoded, pre, frames);
+      res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length });
+      res.end(wav);
+    } finally {
+      running--;
+    }
+  };
+}

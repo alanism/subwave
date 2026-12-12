@@ -8,6 +8,10 @@ This desktop edition is developed from [perminder-klair/subwave](https://github.
 
 [Owner’s manual](owners_manual.md) · [Agent controls](docs/agents.md) · [Desktop build notes](desktop/README.md) · [Enochian source fidelity](docs/enochian-design.md)
 
+## Studio
+
+On Linux desktop **1.6.0**, press **Ctrl+2** or choose **Studio** in either skin. Turn on **Sound** to play Synth, MIDI Keys or MIDI Pads, or open DJ and mix two local songs. Choose **Sample** on a recent YouTube download or a deck to cut a stereo loop, trigger it from a pad and save it as WAV. **Beat Sync** matches tempo and lines up the decks. The [Studio guide](owners_manual.md#play-and-mix-in-studio) covers the note recorder, scenes, optional MIDI ports and controller mappings. The four Enochian instruments run locally and share the player's volume and mute.
+
 ## Two skins, one music library
 
 ### Enochian

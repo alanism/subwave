@@ -1,6 +1,6 @@
 # Subwave owner’s manual
 
-**Linux desktop edition · version 1.4.1 · Original + Enochian**
+**Linux desktop edition · version 1.6.0 · Original + Enochian**
 
 Subwave plays music saved on your computer. It also searches YouTube, downloads MP3s and organizes them into separate genre radio stations. You can also listen to live internet radio. Your local station service starts with the app. You do not need an admin login or a separately configured server.
 
@@ -10,6 +10,7 @@ Subwave plays music saved on your computer. It also searches YouTube, downloads 
 - [Find your way around](#find-your-way-around)
 - [Open and find local files](#open-and-find-local-files)
 - [Play music](#play-music)
+- [Play and mix in Studio](#play-and-mix-in-studio)
 - [Create and manage playlists](#create-and-manage-playlists)
 - [Use genre radio stations](#use-genre-radio-stations)
 - [Tune live internet radio](#tune-live-internet-radio)
@@ -43,12 +44,13 @@ Opening a panel keeps music playing. **Close · Esc** returns to the player. **P
 
 ## Find your way around
 
-Original uses a top toolbar. Enochian puts the same actions on seven small front-panel keys: **Open files, Library, Genres, YouTube, Radio, Next and Settings**. The native menus remain available in both skins. In Enochian, **Library** opens Library & Playlists and **Genres** opens Genre stations.
+Original uses a top toolbar. Enochian puts the same actions on eight small front-panel keys. Choose **Open files, Library, Genres, YouTube, Radio, Next, Studio or Settings**. The native menus remain available in both skins. In Enochian, **Library** opens Library & Playlists and **Genres** opens Genre stations.
 
 | Area | What you do there |
 | --- | --- |
 | **SUB/WAVE LOCAL** | Return to the main player. |
 | **YouTube** | Search, download, assign a genre and save another MP3 copy. |
+| **Studio** | Play a synth, perform with MIDI keys or pads, or mix two library tracks. |
 | **Radio / Internet radio** | Search live stations, save presets and tune broadcasts. |
 | **Genre stations** | Choose a listening collection or create another genre station. |
 | **Library & Playlists** | Import/search music and create or edit playlists. |
@@ -104,6 +106,47 @@ Drag the scale left/right; the printed scale moves behind the fixed red needle. 
 Tuning while listening switches to that collection and keeps music playing when the local collection contains tracks or the selected live preset is available. Tuning while stopped keeps playback stopped. An empty channel shows **NO TRACKS** and power opens Library so you can add music.
 
 The center screen also contains the **same spectrum visualization as Original**, driven by the current audio. The trace rests when playback stops. Reduced motion and Lite mode hold a resting trace while playback continues. Changing skins retains the same audio element and analyser, so visualization does not restart the song.
+
+## Play and mix in Studio
+
+Open **Studio** in either skin or press **Ctrl+2**. The player keeps playing so you can jam along. **Stop player** silences the backing track. Player volume and mute also apply to Studio audio. The regular player controls do not change external MIDI device volume.
+
+Choose a mode along the top. Use **Playing guide** for its shortcuts. The three instruments start with local sound off. Press **Sound** on the device to hear it. Drag knobs vertically or focus a knob and use the arrow keys. Double-click a knob to reset it. **Ivory** and **Obsidian** change the finish without disturbing your performance.
+
+| Mode | Try this |
+| --- | --- |
+| Synth | Hold A, D and G for a chord. Shape the tone with the green knob. Press **Record**, then **Play** to start a new take. Play notes, press **Stop**, then **Play** to hear the phrase. **Loop** repeats it. Recording stops after 60 seconds or 4,096 note events. |
+| MIDI Keys | Press **Arp** and hold a chord pad. Adjust tempo, rate and swing. Use the pitch and modulation strips on the left. **All Off** releases latched notes. |
+| MIDI Pads | Press **Auto Set** and **Play** to hear a beat. Switch to **Sequence** to toggle individual steps. Try the three scenes. **Trigger** plays drums and **Piano** plays pitched notes. |
+| DJ | Pick a library track for each deck or start with the practice loops. Press Play on both decks, then move the crossfader. Drag a jog wheel horizontally to seek. Hold Shift on your keyboard while dragging to scan the full track. **Cue** stops and rewinds. Turn **Shift** on to store a position using one of the four numbered pads and off to recall it. |
+
+### Sample a song
+
+In **YouTube → Recent YT downloads**, choose **Sample** on a finished MP3 to open it on deck 1. You can also go to **Studio → DJ**, choose a song under **Music library** or **Recent YouTube downloads** on either deck, then click **Sample** beside it. Sampling leaves your original file and station assignments unchanged. Live radio and the built-in practice loops are excluded.
+
+1. Play or seek to a section. Use **Here** to pick up the playhead, or type a start time in seconds. The arrows in **Start** nudge it by 10 milliseconds.
+2. For exact timing choose **Seconds**, then **4**, **8**, **12**, **16** or **32**. **Snap** moves the start to the closest detected beat and keeps the length. For a musical phrase choose **Bars · 4/4**, then **1**, **2**, **4**, **8** or **16**. Bars turns Snap on. Four bars at 128 BPM take 7.5 seconds.
+3. Click **Play loop**. Watch the playhead and listen across the join. Adjust the start and play the new cut if a vocal or drum hit breaks across the seam. The 15 ms blend softens abrupt joins. Choose **Song** to resume the source at the current position.
+4. **Save WAV** writes one repeat at its original speed in stereo, 44.1 kHz, 16-bit PCM. The file excludes mixer effects. Export before you close Studio or replace a track. **Send to pad** assigns the cut to one of that deck’s four lower pads until Studio closes. Tap the pad to start or stop it. Turn **Shift** on and press the pad to restore the drum.
+
+### Match two decks
+
+Start the lead deck. On the second deck, press **Beat Sync**, then Play. You can also press Sync while both decks play. The selected deck follows the other deck’s tempo, aligns the nearest beats and corrects drift. Its center display shows **SYNC**. Moving the lead tempo slider adjusts both decks. Press Sync again or move the following tempo slider to release the link. Double-click a tempo slider to restore the original speed.
+
+Subwave estimates a steady tempo and beat positions from the first 96 seconds of each song. Slow intros, live performances or changes of tempo can throw off this estimate. If you see **NO GRID** or hear a mismatch, open **Sample**, enter the source **BPM**, pause on a known beat and click **Set beat**. Press Sync again. Sync aligns individual beats. Align the start of a verse or chorus by ear.
+
+The speed range is ±35%. Changing playback speed also changes pitch. An exact-seconds loop that ends between beats needs a different cut for continuous sync. Choose **Bars** or a duration containing whole beats. Preview solos one deck on the same output.
+
+**MIDI is optional.** Choose **MIDI → Connect MIDI**, then choose a port and channel. Select one input or output at a time. The first channel is 1. No device is selected automatically. **Disconnect** releases the route. If a controller uses different assignments, configure it to match the table.
+
+| Mode | Input mapping | Output mapping |
+| --- | --- | --- |
+| Synth | Notes and CC 74 tone | Notes including tape playback |
+| MIDI Keys | Notes, pitch bend and CC 1 modulation | Notes, bend, modulation and CC 20–27 encoders |
+| MIDI Pads | Notes 36–51 and CC 7 volume | Notes, bend, CC 7 level, CC 74 tone and CC 72 decay |
+| DJ | Notes 36/37 play and cue deck 1, 38/39 play and cue deck 2. Notes 40–43 and 44–47 trigger the two lower pad banks. CC 20 controls the crossfader. CC 21/22 control channel levels. | Input only |
+
+Switching modes stops Studio playback and releases held notes. The tape, scenes, tracks and cue points stay in memory across modes. Returning to Player, opening a different player panel or quitting clears the Studio session. The tape stores note events only. Use Save WAV for DJ samples. Studio does not record the entire mix, change playlists or broadcast your performance.
 
 ## Create and manage playlists
 
@@ -219,6 +262,7 @@ Shortcuts apply while Subwave is the active application.
 | Action | Shortcut |
 | --- | --- |
 | Show player | Ctrl+1 |
+| Studio | Ctrl+2 |
 | Open audio files | Ctrl+O |
 | Library & Playlists | Ctrl+L |
 | New playlist name | Ctrl+N |

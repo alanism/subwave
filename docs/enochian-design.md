@@ -17,6 +17,30 @@ The input knob adds discrete stops for actual stations/playlists. Dragging previ
 
 The supplied hero cards inform two separate frozen [receiver rubrics](design/enochian-receiver-evaluation.md): Ryo Lu for clarity/coherence, Andy Allen for object/tactile craft. The former 95-point general usability assessment is historical and does not count as a receiver score.
 
+## Studio instruments (1.5.0)
+
+Studio opens from either Linux player skin. Its four modes adapt the atlas's
+[synth](https://uiux-nonhumanintelligence.web.app/UIUX/studies/op-1/),
+[keyboard](https://uiux-nonhumanintelligence.web.app/UIUX/studies/keyboard/),
+[pad controller](https://uiux-nonhumanintelligence.web.app/UIUX/studies/midi-pad/)
+and [DJ decks](https://uiux-nonhumanintelligence.web.app/UIUX/studies/dj-decks/).
+The local modules in `web/components/desktop/studio/instruments/` preserve the
+authored surface geometry, materials and motion. Each instrument has a shadow
+root so the studies can reuse element IDs. The player loads them on demand
+without contacting the atlas.
+
+The sparse dot grid and four color-coded synth knobs follow GMUNK's emphasis
+on geometry. Jayse Hansen's emphasis on readable states informs the live note,
+tape, MIDI and deck feedback. The active mode, return to Player, MIDI and
+guide stay in consistent positions across instruments. The guide and MIDI
+panel show only the current instrument's controls.
+
+The Studio session owns the active audio and MIDI route. A mode switch
+silences the previous instrument while keeping its controls, recorded events
+and cue points in memory. Closing Studio releases the devices and discards
+that session. See the [playing guide](../owners_manual.md#play-and-mix-in-studio)
+for shortcuts and MIDI mappings.
+
 ## Component mapping
 
 | Atlas component | Station use | Preserved source |

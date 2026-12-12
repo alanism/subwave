@@ -1,10 +1,11 @@
 // A narrow optional bridge supplied by the installed desktop shell. The web
 // edition has no bridge and keeps its existing behaviour.
-export type DesktopPanel = 'youtube' | 'library' | 'stations' | 'settings' | 'radio';
+export type DesktopPanel = 'youtube' | 'library' | 'stations' | 'settings' | 'radio' | 'studio';
 export type DesktopCommand = 'open-files' | 'new-playlist' | 'toggle-playback' | 'next' | 'toggle-mute';
 export type DesktopAgentAction = 'status' | 'play-track' | 'play-source' | 'play-download' | 'stop' | 'next' | 'set-volume';
 export interface DesktopImportProgress { completed: number; total: number; name: string }
 export interface DesktopPlayer {
+  connectMidi?(): Promise<boolean>;
   skin(): Promise<'classic' | 'enochian'>;
   skinChanged(skin: string): void;
   onSkin(callback: (skin: 'classic' | 'enochian') => void): () => void;
