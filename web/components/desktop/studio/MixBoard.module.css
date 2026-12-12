@@ -1,0 +1,190 @@
+.board {
+  width: min(100% - 2 * var(--gutter), 1100px);
+  margin: clamp(18px, 4vh, 48px) auto;
+  font:
+    500 15px/1.45 'IBM Plex Sans',
+    sans-serif;
+}
+.board :is(button, select, input) {
+  font:
+    500 14px/1.2 'IBM Plex Sans',
+    sans-serif;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  min-height: 38px;
+  min-width: 0;
+  background: var(--paper);
+  color: var(--black);
+  padding: 7px 12px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.board :is(button, select):hover {
+  border-color: var(--signal);
+  text-decoration: none;
+}
+.board button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.head,
+.bottom,
+.summary,
+.board form,
+.board label,
+.message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.head > div,
+.board label,
+.board input,
+.bottom span {
+  flex: 1;
+  min-width: 0;
+}
+.head select {
+  max-width: 25%;
+}
+.head p,
+.summary,
+.row small,
+.row > span,
+.bottom span {
+  font:
+    500 12px/1.5 'IBM Plex Mono',
+    monospace;
+}
+.head p {
+  letter-spacing: 0.12em;
+}
+.head h2,
+.row h3,
+.queue b {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--black);
+}
+.head h2 {
+  font-size: clamp(23px, 2.4vw, 32px);
+  font-weight: 600;
+}
+.summary {
+  border-block: 1px solid var(--hairline);
+  padding: 10px 0;
+  margin: 15px 0;
+  gap: clamp(24px, 5vw, 64px);
+}
+.board form {
+  margin: 12px 0;
+}
+.board label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.list {
+  margin-top: 16px;
+}
+.row {
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  align-items: center;
+  column-gap: 12px;
+  grid-template-columns: 32px minmax(0, 1fr) 158px 122px 42px;
+  padding: 10px 0;
+}
+.row h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.row small {
+  opacity: 0.85;
+}
+.row .first {
+  grid-column: 3/-1;
+}
+.row[data-active='true'] {
+  box-shadow: inset 3px 0 var(--signal);
+  padding-left: 10px;
+}
+.row[data-active='true'] button:first-of-type,
+.board .export {
+  background: var(--studio-ink);
+  color: var(--paper);
+  border-color: var(--studio-ink);
+}
+.bottom {
+  padding: 14px 0;
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  border-top: 1px solid var(--hairline);
+  z-index: 1;
+}
+.bottom span {
+  overflow-wrap: anywhere;
+}
+.message {
+  margin: 8px 0 20px;
+  border-left: 3px solid var(--signal);
+  padding-left: 12px;
+}
+@media (max-width: 900px) {
+  .row {
+    grid-template-columns: 22px minmax(0, 1fr) 135px 108px 36px;
+    gap: 7px;
+    padding: 7px 0;
+  }
+  .board :is(button, select, input) {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .row h3 {
+    font-size: 14px;
+  }
+  .board form,
+  .board label {
+    gap: 7px;
+  }
+  .board {
+    margin: 14px auto;
+  }
+}
+@media (max-width: 680px) {
+  .head,
+  .board form,
+  .summary,
+  .bottom,
+  .board label {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .board label,
+  .head > div,
+  .bottom span {
+    flex-basis: 100%;
+  }
+  .head select {
+    max-width: 50%;
+  }
+  .row {
+    grid-template-columns: 1fr 1fr 40px;
+  }
+  .row > div {
+    grid-column: 2/-1;
+  }
+  .row > span:first-child {
+    position: absolute;
+  }
+  .row > div {
+    grid-column: 1/-1;
+    padding-left: 30px;
+  }
+  .row .first {
+    grid-column: 1/-1;
+    padding-left: 30px;
+  }
+}

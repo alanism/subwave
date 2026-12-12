@@ -5,7 +5,21 @@ import { adminJson, useAdminMutation, useAdminQuery } from '@/lib/admin-query';
 import type { DesktopLibrary, DesktopInternetStationInput } from '@/lib/schemas.generated';
 import { youtubeKeys } from '@/components/admin/youtube/queries';
 
-export const desktopKeys = { library: ['desktop', 'library'] as const };
+import type { Analysis } from './studio/mix';
+
+export const desktopKeys = {
+  library: ['desktop', 'library'] as const,
+  analysis: (id: string) => ['desktop', 'track-analysis', id] as const,
+};
+
+export function useTrackAnalysis(id: string) {
+  const { adminFetch } = useAdminAuth();
+  return useAdminQuery<Analysis>({
+    adminFetch, key: desktopKeys.analysis(id), enabled: !!id, staleTime: 300_000,
+    request: (fetcher, signal) => adminJson(fetcher, '/local/tracks/' + id + '/analysis', undefined, signal),
+  });
+}
+
 export type LocalCommand =
   | { kind: 'select'; id: string }
   | { kind: 'save-radio'; station: DesktopInternetStationInput }

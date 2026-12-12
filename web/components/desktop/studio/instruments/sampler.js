@@ -47,11 +47,11 @@ const markup = `
 <div class="group"><select aria-label="Loop unit" id="sample-unit"><option value="seconds">Seconds</option><option value="bars">Bars · 4/4</option></select>
 <div id="sample-lengths" class="length">${Array.from({ length: 5 }, () => '<button></button>').join('')}</div></div>
 <div class="group"><button id="audition">Play loop</button><button id="return-song">Song</button></div>
-<div class="group push"><select aria-label="Send loop to pad" id="assign"><option value="">Send to pad</option><option value="0">1 · Kick</option><option value="1">2 · Snare</option><option value="2">3 · Hat</option><option value="3">4 · Clap</option></select><button id="save-wave">Save WAV</button></div>
+<div class="group push"><select aria-label="Send loop to pad" id="assign"><option value="">Send to pad</option><option value="0">1 · Kick</option><option value="1">2 · Snare</option><option value="2">3 · Hat</option><option value="3">4 · Clap</option></select><button id="save-wave">Save loop WAV</button></div>
 </div>
 <div id="sample-info" role="status"></div></section>`;
 
-export function createSampler(dom, audio, host, changeGrid, assignPad) {
+export function createSampler(dom, audio, host, changeGrid, assignPad, synced) {
   const $ = id => dom.getElementById(id);
   const fragment = document.createElement('template');
   fragment.innerHTML = markup;
@@ -172,7 +172,12 @@ export function createSampler(dom, audio, host, changeGrid, assignPad) {
     box.hidden = !deck;
     if (!deck) return;
     if (!d.settings)
-      d.settings = { start: +d.position().toFixed(3), size: 8, bars: false, snap: false };
+      d.settings = {
+        start: +d.position().toFixed(3),
+        size: synced() ? 4 : 8,
+        bars: synced(),
+        snap: synced(),
+      };
     setMessage('');
   }
   function refresh(d) {

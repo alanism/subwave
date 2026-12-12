@@ -816,7 +816,7 @@ export function mount(dom, host) {
     $('tape-reels').toggleAttribute('hidden', mode !== 'tape');
     $('screen-mode').textContent =
       mode === 'tape' ? 'TAPE / NOTE EVENTS' : 'SYNTH / ' + String(selectedPreset).padStart(2, '0');
-    $('screen-detail').textContent = mode === 'tape' ? 'IN-MEMORY NOTE TAPE' : 'TRIANGLE + SINE';
+    $('screen-detail').textContent = mode === 'tape' ? 'STUDIO NOTE TAPE' : 'TRIANGLE + SINE';
     renderNotes();
     renderTape();
   }
@@ -1047,7 +1047,33 @@ export function mount(dom, host) {
     settleSprings();
     if (audioEngine.enabled) void audioEngine.toggle();
   }
+  const saved = host.saved;
+  if (saved?.events && saved.events.length <= 4096) {
+    if (PRESETS[saved.preset - 1]) applyPreset(saved.preset);
+    if (Number.isInteger(saved.octave)) shiftOctave(saved.octave - octave);
+    for (const key of Object.keys(PARAMS))
+      if (Number.isFinite(saved.params?.[key])) knobs[key].set(saved.params[key]);
+    tape.events = saved.events;
+    tape.duration = saved.duration;
+    if (saved.loop) $('loop-toggle').click();
+    if (tape.events.length) setView('tape');
+  }
   return {
+    snapshot: () => ({
+      preset: selectedPreset,
+      params,
+      octave,
+      loop: tape.loop,
+      events: tape.events,
+      duration:
+        tape.mode === 'record'
+          ? Math.min(60, (performance.now() - tape.start) / 1000)
+          : tape.duration,
+    }),
+    status: () => ({
+      playing: tape.mode !== 'stop' || activeNotes.size > 0,
+      events: tape.events.length,
+    }),
     silence,
     dispose() {
       silence();

@@ -1,6 +1,6 @@
 # Subwave owner’s manual
 
-**Linux desktop edition · version 1.6.0 · Original + Enochian**
+**Linux desktop edition · version 1.7.0 · Original + Enochian**
 
 Subwave plays music saved on your computer. It also searches YouTube, downloads MP3s and organizes them into separate genre radio stations. You can also listen to live internet radio. Your local station service starts with the app. You do not need an admin login or a separately configured server.
 
@@ -50,7 +50,7 @@ Original uses a top toolbar. Enochian puts the same actions on eight small front
 | --- | --- |
 | **SUB/WAVE LOCAL** | Return to the main player. |
 | **YouTube** | Search, download, assign a genre and save another MP3 copy. |
-| **Studio** | Play a synth, perform with MIDI keys or pads, or mix two library tracks. |
+| **Studio** | Play Synth, MIDI Keys or MIDI Pads. Mix on two decks or use Auto Mix to build a set. |
 | **Radio / Internet radio** | Search live stations, save presets and tune broadcasts. |
 | **Genre stations** | Choose a listening collection or create another genre station. |
 | **Library & Playlists** | Import/search music and create or edit playlists. |
@@ -109,7 +109,7 @@ The center screen also contains the **same spectrum visualization as Original**,
 
 ## Play and mix in Studio
 
-Open **Studio** in either skin or press **Ctrl+2**. The player keeps playing so you can jam along. **Stop player** silences the backing track. Player volume and mute also apply to Studio audio. The regular player controls do not change external MIDI device volume.
+Open **Studio** in either skin or press **Ctrl+2**. The player keeps playing so you can jam along. **Stop player** silences the backing track. **Stop all** or **Ctrl+Shift+Space** stops the receiver, instruments, decks, samples and mix previews. It also cancels a pending render. Player volume and mute also apply to Studio audio. The regular player controls do not change external MIDI device volume.
 
 Choose a mode along the top. Use **Playing guide** for its shortcuts. The three instruments start with local sound off. Press **Sound** on the device to hear it. Drag knobs vertically or focus a knob and use the arrow keys. Double-click a knob to reset it. **Ivory** and **Obsidian** change the finish without disturbing your performance.
 
@@ -120,6 +120,16 @@ Choose a mode along the top. Use **Playing guide** for its shortcuts. The three 
 | MIDI Pads | Press **Auto Set** and **Play** to hear a beat. Switch to **Sequence** to toggle individual steps. Try the three scenes. **Trigger** plays drums and **Piano** plays pitched notes. |
 | DJ | Pick a library track for each deck or start with the practice loops. Press Play on both decks, then move the crossfader. Drag a jog wheel horizontally to seek. Hold Shift on your keyboard while dragging to scan the full track. **Cue** stops and rewinds. Turn **Shift** on to store a position using one of the four numbered pads and off to recall it. |
 
+### Build a mix from a playlist
+
+1. Open **Library**, select a playlist of 2–16 available songs and choose **Mix this playlist**. You can also check tracks in playback order and choose **Mix selected**, or choose **Studio → Auto Mix → Load playlist**.
+2. For a YouTube Music playlist, paste the playlist link in **YouTube** and choose **Review playlist**. Subwave reads up to 100 entries. Check the versions, select songs in playback order, then choose **Download selected**. When all are ready, choose **Mix selected**. You can also select finished tracks directly in Recent. Mixing adds unfiled downloads to Local files.
+3. Review the order and entry times. Auto Mix tries to match songs within 8% of the target tempo. A missing or distant beat grid produces a timed fade. The headphone button plays just that transition with a few seconds on each side. Try **Short**, **Smooth**, **Long** or **Fade** and preview again. A lock protects the transition and prevents reordering.
+4. In **Ask Subwave**, try “shorten transition 3”, “rising tempo” or “finish with Together Again”. **Local commands** works offline. **AI connection** sends the request and song titles to a configured local model. Both edit the draft. Use **Undo** for the last change. Your library playlist stays intact.
+5. Choose **Export MP3 + CUE** to render the planned transitions. Subwave checks the file and saves a 256 kbps MP3 and a CUE sheet together in a new folder under **Music/Subwave/Mixes**. The set must fit in two hours before overlaps.
+
+For a manual performance choose **Mix it myself**. The first two songs load on the decks. Fade all the way to the playing deck, pause the other one, then use **Load next** to replace it. Return to **Auto Mix** to edit the plan. Export uses that plan. Live moves, effects and triggered samples are excluded.
+
 ### Sample a song
 
 In **YouTube → Recent YT downloads**, choose **Sample** on a finished MP3 to open it on deck 1. You can also go to **Studio → DJ**, choose a song under **Music library** or **Recent YouTube downloads** on either deck, then click **Sample** beside it. Sampling leaves your original file and station assignments unchanged. Live radio and the built-in practice loops are excluded.
@@ -127,15 +137,15 @@ In **YouTube → Recent YT downloads**, choose **Sample** on a finished MP3 to o
 1. Play or seek to a section. Use **Here** to pick up the playhead, or type a start time in seconds. The arrows in **Start** nudge it by 10 milliseconds.
 2. For exact timing choose **Seconds**, then **4**, **8**, **12**, **16** or **32**. **Snap** moves the start to the closest detected beat and keeps the length. For a musical phrase choose **Bars · 4/4**, then **1**, **2**, **4**, **8** or **16**. Bars turns Snap on. Four bars at 128 BPM take 7.5 seconds.
 3. Click **Play loop**. Watch the playhead and listen across the join. Adjust the start and play the new cut if a vocal or drum hit breaks across the seam. The 15 ms blend softens abrupt joins. Choose **Song** to resume the source at the current position.
-4. **Save WAV** writes one repeat at its original speed in stereo, 44.1 kHz, 16-bit PCM. The file excludes mixer effects. Export before you close Studio or replace a track. **Send to pad** assigns the cut to one of that deck’s four lower pads until Studio closes. Tap the pad to start or stop it. Turn **Shift** on and press the pad to restore the drum.
+4. **Save loop WAV** writes one repeat at its original speed in stereo, 44.1 kHz, 16-bit PCM. The file excludes mixer effects. **Send to pad** saves the cut on one of that deck’s four lower pads. Keep the source song available so Subwave can rebuild the cut when you next play it. Tap the pad to start or stop it. Turn **Shift** on and press the pad to restore the drum.
 
 ### Match two decks
 
 Start the lead deck. On the second deck, press **Beat Sync**, then Play. You can also press Sync while both decks play. The selected deck follows the other deck’s tempo, aligns the nearest beats and corrects drift. Its center display shows **SYNC**. Moving the lead tempo slider adjusts both decks. Press Sync again or move the following tempo slider to release the link. Double-click a tempo slider to restore the original speed.
 
-Subwave estimates a steady tempo and beat positions from the first 96 seconds of each song. Slow intros, live performances or changes of tempo can throw off this estimate. If you see **NO GRID** or hear a mismatch, open **Sample**, enter the source **BPM**, pause on a known beat and click **Set beat**. Press Sync again. Sync aligns individual beats. Align the start of a verse or chorus by ear.
+Subwave estimates a steady tempo and beat positions from the first 96 seconds of each song and tries a later section if the intro has no usable grid. Slow intros, live performances or changes of tempo can throw off this estimate. If you see **NO GRID** or hear a mismatch, open **Sample**, enter the source **BPM**, pause on a known beat and click **Set beat**. Press Sync again. Sync aligns individual beats. Align the start of a verse or chorus by ear.
 
-The speed range is ±35%. Changing playback speed also changes pitch. An exact-seconds loop that ends between beats needs a different cut for continuous sync. Choose **Bars** or a duration containing whole beats. Preview solos one deck on the same output.
+The speed range is ±35%. Deck songs use pitch correction when you change tempo. Speed changes on sampled loops can still change pitch. An exact-seconds loop that ends between beats needs a different cut for continuous sync. Choose **Bars** or a duration containing whole beats. Preview solos one deck on the same output.
 
 **MIDI is optional.** Choose **MIDI → Connect MIDI**, then choose a port and channel. Select one input or output at a time. The first channel is 1. No device is selected automatically. **Disconnect** releases the route. If a controller uses different assignments, configure it to match the table.
 
@@ -146,7 +156,7 @@ The speed range is ±35%. Changing playback speed also changes pitch. An exact-s
 | MIDI Pads | Notes 36–51 and CC 7 volume | Notes, bend, CC 7 level, CC 74 tone and CC 72 decay |
 | DJ | Notes 36/37 play and cue deck 1, 38/39 play and cue deck 2. Notes 40–43 and 44–47 trigger the two lower pad banks. CC 20 controls the crossfader. CC 21/22 control channel levels. | Input only |
 
-Switching modes stops Studio playback and releases held notes. The tape, scenes, tracks and cue points stay in memory across modes. Returning to Player, opening a different player panel or quitting clears the Studio session. The tape stores note events only. Use Save WAV for DJ samples. Studio does not record the entire mix, change playlists or broadcast your performance.
+Switching modes stops Studio playback and releases held notes. Studio automatically saves one working project on this computer. Reopen it to recover the last mode, synth note events, key settings, pad scenes, deck tracks and positions, hot cues, pad assignments and mix draft. Check for **Saved** before quitting. Playback stays paused and MIDI ports require reconnecting. A new set replaces the current draft. Use **Save loop WAV** or export a mix to keep a separate audio file.
 
 ## Create and manage playlists
 
@@ -227,7 +237,7 @@ Try another query if no songs are found. A result’s title opens YouTube in you
 
 ### Paste a video URL
 
-Paste an individual YouTube video URL in the same field, then press **Enter** or **Download MP3**. Malformed or non-YouTube links receive inline guidance. This interface handles individual videos; it does not provide bulk playlist/channel downloads.
+Paste an individual YouTube video URL in the same field, then press **Enter** or **Download MP3**. Malformed or non-YouTube links receive inline guidance. For a public YouTube or YouTube Music playlist link, use **Review playlist** and [select tracks for a mix](#build-a-mix-from-a-playlist).
 
 Follow the item in **Recent YT downloads**. States include Queued, Reading song details, Downloading, MP3 ready, Adding to station, Added to station and Download failed. A percentage appears when the downloader provides it. Ready means processing completed.
 
@@ -263,6 +273,7 @@ Shortcuts apply while Subwave is the active application.
 | --- | --- |
 | Show player | Ctrl+1 |
 | Studio | Ctrl+2 |
+| Stop all audio | Ctrl+Shift+Space |
 | Open audio files | Ctrl+O |
 | Library & Playlists | Ctrl+L |
 | New playlist name | Ctrl+N |
@@ -286,7 +297,7 @@ Keep Subwave open. Choose **Help → Agent controls (Aya / Hermes)** to open the
 
 Aya needs access to this connected computer through the OpenAI desktop app. Ask it to open the Subwave agent page or use the installed `subwave-agent` command. A dot running only on its cloud computer cannot use your local music service.
 
-Hermes uses the bundled MCP connection. Once connected, ask it to find a local song, search YouTube for a missing recording, add the MP3 to Jazz, build a playlist tune a saved internet station or change the player volume. New downloads are asynchronous: the agent should check the job until ready before claiming that a song was added or played.
+Hermes uses the bundled MCP connection. Once connected, ask it to find a local song, build a playlist, tune a saved station or change the player volume. For example, try “Open my House playlist in Studio. Shorten transition three and preview it. Wait for me to approve the export.” The agent can check whether the mix is ready and tell you where the MP3 was saved. Switch to **Mix it myself** to take over the decks.
 
 The tools preserve downloaded originals and use the same genre/playlist rules as the app. Specify the intended recording if search results are ambiguous. For connection instructions and the complete tool catalog, see [Agent controls](docs/agents.md).
 
@@ -297,6 +308,7 @@ The tools preserve downloaded originals and use the same genre/playlist rules as
 ```text
 ~/Music/Subwave/
 ├── Recent YT downloads/       retained original YouTube MP3s
+├── Mixes/                     one folder per MP3 and CUE export
 └── Stations/
     ├── Jazz/
     ├── House/
@@ -307,7 +319,7 @@ The tools preserve downloaded originals and use the same genre/playlist rules as
 
 Additional genres get their own folders. The Music directory follows your system configuration, so its exact path can differ.
 
-The application profile is normally **`~/.config/Subwave/`**. It contains preferences, browser storage, `desktop.log` and `local-station/` records for playlists, library, genre routing and YouTube jobs.
+The application profile is normally **`~/.config/Subwave/`**. It contains preferences, browser storage, `studio-project.json`, `desktop.log` and `local-station/` records for playlists, library, genre routing and YouTube jobs.
 
 Saved library organization survives restarts. Imported music plays offline, independently of the external files you originally selected. Avoid moving/renaming managed files used in playlists; refresh after an intentional change.
 

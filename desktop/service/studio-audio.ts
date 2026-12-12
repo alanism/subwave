@@ -134,18 +134,41 @@ function loopWave(pcm: Buffer, pre: number, frames: number) {
 }
 
 export function createStudioAudio(engine: Decoder) {
+  // On a set change both old deck decoders may still be shutting down.
+  // Hand a freed slot directly to the next request, keeping concurrency bounded.
+  const waiting: Array<() => void> = [];
   let running = 0;
   return async (path: string, action: string, query: URLSearchParams, res: ServerResponse) => {
-    if (running >= 4) throw new Error('Audio processing is busy. Try again shortly.');
-    running++;
+    if (running < 4) running++;
+    else {
+      if (waiting.length >= 8) throw new Error('Audio processing is busy. Try again shortly.');
+      await new Promise<void>(resolve => waiting.push(resolve));
+    }
     try {
+      if (res.destroyed) return;
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      if (action === 'beats') {
-        const pcm = await decode(path, engine, res, 0, 96, true);
+      if (action === 'beats' || action === 'analysis') {
+        let pcm = await decode(path, engine, res, 0, 96, true);
+        let grid = detectBeatGrid(pcm);
+        let later = false;
+        if (!grid && pcm.length >= 96 * 16000 && !res.destroyed) {
+          const second = await decode(path, engine, res, 96, 96, true);
+          const retry = detectBeatGrid(second);
+          if (retry) {
+            pcm = second;
+            const period = 60 / retry.bpm;
+            grid = { bpm: retry.bpm, offset: (96 + retry.offset) % period };
+            later = true;
+          }
+        }
+        let energy = 0;
+        for (let i = 0; i + 1 < pcm.length; i += 2) energy += (pcm.readInt16LE(i) / 32768) ** 2;
+        const rms = Math.sqrt(energy / Math.max(1, pcm.length / 2));
+        const gain = Math.max(0.45, Math.min(1.8, 0.13 / Math.max(0.01, rms)));
         if (res.destroyed) return;
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify(detectBeatGrid(pcm)));
+        res.end(JSON.stringify(action === 'beats' ? grid : { grid, later, gain }));
         return;
       }
       const start = Number(query.get('start')),
@@ -176,7 +199,9 @@ export function createStudioAudio(engine: Decoder) {
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length });
       res.end(wav);
     } finally {
-      running--;
+      const next = waiting.shift();
+      if (next) next();
+      else running--;
     }
   };
 }

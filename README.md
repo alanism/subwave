@@ -10,7 +10,7 @@ This desktop edition is developed from [perminder-klair/subwave](https://github.
 
 ## Studio
 
-On Linux desktop **1.6.0**, press **Ctrl+2** or choose **Studio** in either skin. Turn on **Sound** to play Synth, MIDI Keys or MIDI Pads, or open DJ and mix two local songs. Choose **Sample** on a recent YouTube download or a deck to cut a stereo loop, trigger it from a pad and save it as WAV. **Beat Sync** matches tempo and lines up the decks. The [Studio guide](owners_manual.md#play-and-mix-in-studio) covers the note recorder, scenes, optional MIDI ports and controller mappings. The four Enochian instruments run locally and share the player's volume and mute.
+On Linux desktop **1.7.0**, press **Ctrl+2** or choose **Studio** in either skin. Turn on **Sound** to play Synth, MIDI Keys or MIDI Pads, or open DJ and mix two local songs. Choose **Sample** on a recent YouTube download or a deck to cut a stereo loop, trigger it from a pad and save it as WAV. **Beat Sync** matches tempo and lines up the decks. Choose **Mix this playlist** to preview and edit transitions, take over on the decks or export a continuous MP3 and CUE sheet. Studio saves one project locally. The [Studio guide](owners_manual.md#play-and-mix-in-studio) covers the note recorder, scenes, optional MIDI ports and controller mappings. The four Enochian instruments run locally and share the player's volume and mute.
 
 ## Two skins, one music library
 
@@ -44,7 +44,10 @@ These are installed-app captures using an isolated test library. Changing skins 
 | Visualization | Original’s logarithmic spectrum in the receiver screen, driven by real audio; reduced motion and continuous playback across skins. |
 | Internet radio | Search Radio Browser by name, genre and country; save up to 200 presets or enter a direct stream URL. Tune with the same receiver dial, volume and visualization. |
 | Genre radio | Independent genre collections. Choose what plays or copy a track to another genre while keeping its original. |
-| YouTube | Search by song/artist or paste an individual video URL. Download real MP3s with visible job states and retry. |
+| YouTube | Search by artist or song, paste a video URL or review the first 100 entries of a playlist. Download just the versions you select. |
+| Studio | Play Synth, MIDI Keys and MIDI Pads or work on two DJ decks with hot cues, beat sync and loop samples. One project autosaves locally. |
+| Auto Mix | Use 2–16 songs in selection order. Preview, edit and lock transitions, then export a continuous MP3 and CUE or take over manually. |
+| Ask Subwave | Try local commands offline, connect a local inference server for draft edits or use the Hermes MCP tools to preview and render. |
 | Genre sorting | Match video tags, title and description to genre rules. Unclear matches wait for a manual destination. |
 | Recent downloads | Retain original YouTube MP3s after genre copies. Export another copy through the native save dialog. |
 | Desktop usability | Native menus, shortcuts, chooser/save dialogs, resizing, zoom and system media controls. |
@@ -129,7 +132,7 @@ Open **Subwave** from Apps. For updates, quit the app, build the new version and
 
 ## Agent control
 
-Desktop **1.4.0** includes **Help → Agent controls (Aya / Hermes)**, a local browser page backed by the same 25 tools as the bundled `subwave-agent` JSON/MCP helper. Agents can search existing songs or YouTube, download and inspect MP3 jobs, add genre copies, edit playlists, search and save live radio presets, and control the real native player.
+Desktop **1.7.0** includes **Help → Agent controls (Aya / Hermes)**, a local browser page backed by the same 29 tools as the bundled `subwave-agent` JSON/MCP helper. Agents can search existing songs or YouTube, download and inspect MP3 jobs, add genre copies, edit playlists, search and save live radio presets, and control the real native player.
 
 Hermes connects through local stdio MCP. Aya, the OpenAI dot, uses the local page or command through its connected-computer access. See [setup, examples and the tool catalog](docs/agents.md). Keep Subwave open; local computer access is required for Aya to reach this installation.
 
@@ -156,7 +159,7 @@ Electron desktop window
         ├── Independent genre collections and saved live-radio presets
         ├── Radio Browser discovery → public stream → local audio decoder
         ├── yt-dlp → retained MP3s and genre copies
-        └── FFmpeg → local MP3 playback stream
+        └── FFmpeg → playback, beat analysis, WAV samples and MP3 mix renders
 ```
 
 The gateway and station bind to loopback. The gateway privately authorizes its owned station; the renderer has no Node access. Native file operations use a sender-checked bridge. Quit stops the app’s services and media processes. Local mode does not need the inherited Icecast/Liquidsoap/Navidrome stack.
@@ -181,6 +184,8 @@ Desktop **1.4.0** adds live discovery, persistent presets, direct-stream decodin
 The historical fixed internal 20-criterion, five-level usability evaluation reached **95/100**. This is a project assessment, not an endorsement by the people named in the references. It does not establish every Linux distribution’s compatibility or guarantee future YouTube availability.
 
 Desktop **1.4.1** fixes a late Tune in after Stop, protects unreadable/damaged saved-library settings, preserves reconnect backoff across brief radio decodes, and corrects agent discovery hints. Playback intent, settings recovery and reconnect decisions live in small tested modules. The desktop test runner rebuilds the service before testing; desktop lint checks its TypeScript as well as JavaScript. The regression pass includes 651 web/player tests, 28 desktop tests and 22 shared YouTube tests, plus the query audit.
+
+Desktop **1.7.0** adds Studio autosave, Stop all, playlist review, manual takeover and Auto Mix. Verification includes 657 web tests and 32 desktop tests. The desktop suite checks preview decoding, output duration, cue timing, playlist filtering and the local model response format.
 
 Before changing code, read [AGENTS.md](AGENTS.md) and the relevant component instructions. Run heavy builds/checks sequentially. Use each package’s `npm test` runner for isolated test state. Generate shared schema mirrors with the controller’s schema-generation command; do not edit the generated web mirror by hand.
 

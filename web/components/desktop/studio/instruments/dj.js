@@ -140,7 +140,7 @@ export function mount(dom, host) {
   }
   $('controller').innerHTML =
     deckMarkup(1) +
-    `<section class="mixer" aria-label="Mixer">${knobs(1) + knobs(2)}<div class="maker">ENOCHIAN</div><div class="routing"><button id="master" class="switch" aria-pressed="true">MASTER</button><p>PREVIEW OUTPUT</p><div class="solo-row"><button id="solo-1" class="switch" aria-label="Preview deck 1" aria-pressed="false">1</button><button id="solo-2" class="switch" aria-label="Preview deck 2" aria-pressed="false">2</button></div><button class="fx" id="fx-select" aria-label="Filter mode" aria-pressed="false">CFX · LOWPASS</button></div><div class="channels">${[1, 2].map(i => `<div class="slider vertical channel" id="gain-${i}" role="slider" tabindex="0" aria-label="Deck ${i} channel gain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="75" style="--position:.75"></div>`).join('')}</div><button class="smart" id="smart" aria-pressed="true">SMART<br>FADER</button><div class="slider cross" id="crossfader" role="slider" tabindex="0" aria-label="Crossfader" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div></section>` +
+    `<section class="mixer" aria-label="Mixer">${knobs(1) + knobs(2)}<div class="maker">ENOCHIAN</div><div class="routing"><button id="master" class="switch" aria-pressed="true">MASTER</button><p>PREVIEW OUTPUT</p><div class="solo-row"><button id="solo-1" class="switch" aria-label="Preview deck 1" aria-pressed="false">1</button><button id="solo-2" class="switch" aria-label="Preview deck 2" aria-pressed="false">2</button></div><button class="fx" id="fx-select" aria-label="Filter mode" aria-pressed="false">CFX · LOWPASS</button></div><div class="channels">${[1, 2].map(i => `<div class="slider vertical channel" id="gain-${i}" role="slider" tabindex="0" aria-label="Deck ${i} channel gain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="75" style="--position:.75"></div>`).join('')}</div><button class="smart" id="smart" aria-pressed="true">FADE<br>CURVE</button><div class="slider cross" id="crossfader" role="slider" tabindex="0" aria-label="Crossfader" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div></section>` +
     deckMarkup(2);
   // Native transport ownership follows Volume-2's single-state render contract.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -333,6 +333,8 @@ export function mount(dom, host) {
       releaseSync();
       this.stop(true);
       this.unload();
+      this.trackId = id;
+      this.customGrid = null;
       this.title = title;
       this.settings = this.clip = null;
       this.looping = false;
@@ -345,7 +347,7 @@ export function mount(dom, host) {
         const media = (this.media = new Audio());
         this.length = duration || 1;
         media.preload = 'metadata';
-        media.preservesPitch = false;
+        media.preservesPitch = true;
         media.onloadedmetadata = () => {
           if (!duration) this.cues = [0, 1, 2, 3].map(i => (i * media.duration) / 4);
           this.render();
@@ -504,7 +506,7 @@ export function mount(dom, host) {
     return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
   }
   lab.decks = [new Deck(0), new Deck(1)];
-  const sampler = createSampler(dom, audio, host, changeGrid, assignPad);
+  const sampler = createSampler(dom, audio, host, changeGrid, assignPad, () => !!follower);
   const feedback = document.createElement('div');
   feedback.id = 'sync-info';
   feedback.setAttribute('role', 'status');
@@ -517,7 +519,7 @@ export function mount(dom, host) {
     d.analysis?.abort();
     d.analysis = null;
     d.analyzing = false;
-    d.grid = grid;
+    d.grid = d.customGrid = grid;
     releaseSync();
     d.render();
   }
@@ -635,11 +637,22 @@ export function mount(dom, host) {
     stopPad(d, index);
     const el = padButton(d, index),
       name = ['Kick', 'Snare', 'Hat', 'Clap'][index];
-    d.loops[index] = clip ? { buffer: clip.buffer, node: null } : null;
+    d.loops[index] = clip
+      ? {
+          buffer: clip.buffer,
+          node: null,
+          cut: {
+            id: clip.id || d.trackId,
+            start: clip.start,
+            duration: clip.duration,
+            title: clip.title || d.title,
+          },
+        }
+      : null;
     el.textContent = clip ? 'L' + (index + 1) : name.toUpperCase();
     el.dataset.sampled = String(!!clip);
     el.title = clip
-      ? d.title + ' · ' + clip.duration.toFixed(2) + ' seconds · Shift to clear'
+      ? (clip.title || d.title) + ' · ' + clip.duration.toFixed(2) + ' seconds · Shift to clear'
       : name;
     el.setAttribute('aria-label', 'Deck ' + d.id + ' ' + (clip ? 'loop pad ' + (index + 1) : name));
     if (clip) el.setAttribute('aria-pressed', 'false');
@@ -655,6 +668,20 @@ export function mount(dom, host) {
       gen = d.generation;
     try {
       await ctx.resume();
+      if (!slot.buffer) {
+        const { id, start, duration } = slot.cut;
+        const response = await fetch(
+          '/api/local/tracks/' +
+            encodeURIComponent(id) +
+            '/sample?start=' +
+            start +
+            '&duration=' +
+            duration,
+          { signal: host.signal },
+        );
+        if (!response.ok) throw new Error('Pad source unavailable');
+        slot.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      }
       if (
         document.hidden ||
         !host.active() ||
@@ -716,6 +743,7 @@ export function mount(dom, host) {
   }
   function halt() {
     sampler.cancel();
+    waitingForSync = null;
     if (syncTimer) clearInterval(syncTimer);
     syncTimer = 0;
     for (const d of lab.decks) d.stop();
@@ -1040,9 +1068,10 @@ export function mount(dom, host) {
   updateMix();
   async function sample(d, kind) {
     try {
+      const gen = d.generation;
       const ctx = audio();
       await ctx.resume();
-      if (ctx !== lab.ctx || document.hidden || !host.active()) return;
+      if (gen !== d.generation || ctx !== lab.ctx || document.hidden || !host.active()) return;
       if (lab.samplers.size >= 16) {
         const oldest = lab.samplers.values().next().value;
         disconnectSource(oldest);
@@ -1119,7 +1148,63 @@ export function mount(dom, host) {
       };
     }
   }
+  const saved = host.saved;
+  if (saved?.decks?.length === 2) {
+    for (const d of lab.decks) {
+      const row = saved.decks[d.index];
+      if (row.id && /^[a-f0-9]{32}$|^yt-[a-f0-9-]{36}$/.test(row.id)) {
+        d.load(row.id, row.duration, row.title);
+        if (row.grid) changeGrid(d, row.grid);
+        if (Number.isFinite(row.position) && row.position > 0) d.media.currentTime = row.position;
+        d.settings = row.settings;
+      }
+      if (row.cues?.length === 4) d.cues = row.cues;
+      row.pads?.slice(0, 4).forEach((cut, i) => {
+        if (cut) assignPad(d, i, cut);
+      });
+    }
+    for (const [id, value] of Object.entries(saved.controls || {}))
+      if (Number.isFinite(value)) lab.controls[id]?.set(value, true, true);
+    if (saved.smart !== lab.smart) $('smart').click();
+    if (saved.fxMode === 'highpass') $('fx-select').click();
+  }
   return {
+    snapshot: () => ({
+      smart: lab.smart,
+      fxMode: lab.fxMode,
+      controls: Object.fromEntries(Object.entries(lab.controls).map(([id, k]) => [id, k.get()])),
+      decks: lab.decks.map(d => ({
+        id: d.trackId || '',
+        title: d.title,
+        duration: d.length,
+        position: d.songTime(),
+        cues: d.cues,
+        settings: d.settings,
+        grid: d.customGrid,
+        pads: d.loops.map(slot => slot?.cut || null),
+      })),
+    }),
+    status: () => ({
+      playing:
+        lab.decks.some(d => d.playing || d.wanted || d.loops.some(s => s?.node)) ||
+        lab.samplers.size > 0,
+      crossfader: lab.cross,
+      decks: lab.decks.map(d => ({
+        trackId: d.trackId || '',
+        playing: d.playing,
+        pending: d.wanted && !d.playing,
+        position: d.songTime(),
+        bpm: d.grid ? d.grid.bpm * d.rate : null,
+        synced: d === follower,
+        pads: d.loops.filter(s => s?.node).length,
+      })),
+    }),
+    cross(value) {
+      lab.controls.crossfader.set(value, true);
+    },
+    sync(deck) {
+      syncToOther(lab.decks[deck]);
+    },
     silence: halt,
     dispose() {
       halt();

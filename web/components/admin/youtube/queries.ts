@@ -32,8 +32,8 @@ export function useYoutubeTools(adminFetch: AdminFetch, enabled: boolean) {
     request: (fetcher, signal) => adminJson(fetcher, '/youtube/status', undefined, signal) });
 }
 export function useYoutubeSearch(adminFetch: AdminFetch) {
-  return useAdminMutation<{ videos: YoutubeVideo[] }, { query: string }>({ adminFetch,
-    request: (values, fetcher) => adminJson(fetcher, '/youtube/search', json(values)), toastOnError: false });
+  return useAdminMutation<{ videos: YoutubeVideo[]; skipped?:number }, { query: string;playlist?:boolean }>({ adminFetch,
+    request: (values, fetcher) => adminJson(fetcher, values.playlist?'/youtube/playlist':'/youtube/search', json({query:values.query})), toastOnError: false });
 }
 export function useYoutubeDownload(adminFetch: AdminFetch) {
   return useAdminMutation<{ job: YoutubeJob }, YoutubeDownload>({ adminFetch,

@@ -5,6 +5,8 @@ import { basename, extname, join } from 'node:path';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { LocalLibrary, DEFAULT_GENRES } from './library.js';
 import { radioUrl, searchInternetRadio, type OpenRadio } from './internet-radio.js';
+import { playlistVideos } from './playlist.js';
+import { createMixRenderer } from './mix-render.js';
 import { createStudioAudio } from './studio-audio.js';
 import { streamDeck } from './deck-audio.js';
 import { LocalRadio } from './radio.js';
@@ -81,6 +83,13 @@ export async function startLocalStation(options: Options) {
   await library.scan();
   await youtube.resume();
   await library.scan();
+  const mix = createMixRenderer({ ffmpeg, onSpawn, onExit, musicDir:options.musicDir,
+    resolve: async id=>serialize(async()=>{
+      const path=await library.path(id);
+      const track=library.track(id);
+      if(!track)throw new Error('Track unavailable. Refresh Library and try again.');
+      return {path,title:track.title,duration:track.duration};
+    }) });
   radio = new LocalRadio(library, { ffmpeg, onSpawn, onExit, openRadio:options.openRadio });
   const tools = await youtube.tools();
   if (!tools.ytDlp.available || !tools.ffmpeg.available) throw new Error('The local station needs yt-dlp and FFmpeg. Install them before starting Subwave.');
@@ -182,7 +191,7 @@ export async function startLocalStation(options: Options) {
         if (route === '/youtube/downloads') { json(res, { jobs: await youtube.list() }); return; }
         if (route === '/youtube/status') { json(res, tools); return; }
         if (route === '/youtube/routing') { json(res, { ...await youtube.routing(), stations: stationRows() }); return; }
-        const deck = /^\/local\/tracks\/([a-f0-9]{32}|yt-[a-f0-9-]{36})\/(audio|beats|sample)$/.exec(route);
+        const deck = /^\/local\/tracks\/([a-f0-9]{32}|yt-[a-f0-9-]{36})\/(audio|beats|analysis|sample)$/.exec(route);
         if (deck) {
           const id = deck[1]!, download = id.startsWith('yt-');
           if (!download && !library.track(id)) { json(res, { error: 'Track unavailable' }, 404); return; }
@@ -216,6 +225,10 @@ export async function startLocalStation(options: Options) {
         if (route.startsWith('/cover/') && options.iconPath) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' }); createReadStream(options.iconPath).pipe(res); return; }
       }
       const value = await body(req);
+      if(method==='POST' && route==='/local/mix'){
+        await mix(value,res);
+        return;
+      }
       if (method === 'POST' && route === '/local/radio/search') { json(res, await searchInternetRadio(desktopRadioSearchSchema.parse(value), options.openRadio)); return; }
       if (method === 'POST' && route === '/local/radio/presets') {
         const input=desktopInternetStationInputSchema.parse(value); radioUrl(input.url);
@@ -223,6 +236,9 @@ export async function startLocalStation(options: Options) {
       }
       const preset=/^\/local\/radio\/presets\/(net-[a-f0-9]{16})$/.exec(route);
       if (method === 'DELETE' && preset) { json(res,await serialize(async()=>{const active=library.selected===preset[1];await library.removeInternetStation(preset[1]!);if(active)await radio!.select('all');return library.view();}));return; }
+      if (method==='POST' && route==='/youtube/playlist') {
+        json(res,await playlistVideos(value,options.ytDlp||'yt-dlp',run)); return;
+      }
       if (method === 'POST' && route === '/youtube/search') { json(res, { videos: await youtube.search(youtubeSearchSchema.parse(value)) }); return; }
       if (method === 'POST' && route === '/youtube/downloads') { json(res, { job: await youtube.enqueue(youtubeDownloadSchema.parse(value)) }, 202); return; }
       const jobAction = /^\/youtube\/downloads\/([a-f0-9-]{36})\/(add|retry)$/.exec(route);

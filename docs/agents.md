@@ -1,6 +1,14 @@
 # Control Subwave with Aya, Hermes or another agent
 
-Desktop **1.4.1** exposes one catalog of 25 tools through three interfaces: a local browser page, a JSON command and standard MCP over stdio. They use the same library, download records, genre collections, saved live-radio presets and actual player as the native window. Keep Subwave open while using them.
+Desktop **1.7.0** exposes one catalog of 29 tools through three interfaces: a local browser page, a JSON command and standard MCP over stdio. They use the same library, download records, genre collections, saved live-radio presets and actual player as the native window. Keep Subwave open while using them.
+
+## Studio and Auto Mix
+
+Open a playlist with `subwave_mix_open` using its saved `playlistId`. This replaces the current draft. Poll `subwave_status` until `playback.studio.mix.ready` is true. Review the song IDs against the playlist. The first transition joins songs 1 and 2.
+
+Pass the current `revision` to each edit, preview or render. Read status again after each edit. Locked transitions reject changes until unlocked. A stale revision or manual takeover prevents further edits, previews and renders. Ask the listener before replacing a set or rendering. Watch `mix.job`, `mix.notice` and `mix.file` for the result. Starting a job does not guarantee success.
+
+`playback.playing` covers both the receiver and Studio. Inspect `receiverPlaying`, `studio.decks` and `studio.mix.playing` to distinguish sources. `studio` is null while the panel is closed.
 
 ## Aya — OpenAI dot
 
@@ -42,7 +50,7 @@ mcp_servers:
     args: [--mcp]
 ```
 
-Version 1.4.1 also corrects discovery hints for radio network access, local download operations and preset removal. Reload MCP discovery after an upgrade to refresh those hints. After upgrading from 1.3.x, Hermes must reload MCP discovery to see the four new radio tools. For an existing Hermes conversation, use `/reload-mcp` or start a new conversation after connecting. See the [official Hermes MCP guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp).
+Reload MCP discovery after upgrading to 1.7.0 to see the four new Studio mix tools. For an existing Hermes conversation, use `/reload-mcp` or start a new conversation after connecting. See the [official Hermes MCP guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp).
 
 Example requests:
 
@@ -52,6 +60,8 @@ Example requests:
 - “Create a playlist named Late Night and put these track IDs in this order.”
 - “Find ambient stations in the UK, show the results, save the station I choose, then tune it.”
 - “Set Subwave volume to 30, then stop playback.”
+- “Open my six-song House playlist in Auto Mix and preview the third transition.”
+- “Shorten transition three. Keep the last transition locked and let me hear the change before exporting.”
 
 ## JSON command interface
 
@@ -99,7 +109,11 @@ Use IDs returned by searches and lists. For example, download a selected result 
 | `subwave_play_track` | Play an exact library track in the native window. |
 | `subwave_play_station` | Play a genre, playlist or saved live-radio preset by source ID. |
 | `subwave_play_download` | Add if needed, then play a completed download. |
-| `subwave_stop` | Stop native playback, including a pending selection. |
+| `subwave_stop` | Stop the player, Studio, sample pads and preview. Cancel pending playback and renders. |
+| `subwave_mix_open` | Load a local playlist of 2–16 available tracks and analyze it. |
+| `subwave_mix_edit` | Set a one-based transition's style (short, smooth, long, fade) or locked flag. |
+| `subwave_mix_preview` | Hear one numbered transition. |
+| `subwave_mix_render` | Export and check a new MP3 and CUE, then poll status for the output. |
 | `subwave_next` | Advance local music; remain stopped if stopped. Live broadcasts cannot skip songs. |
 | `subwave_set_volume` | Set the player’s volume from 0 to 100. |
 

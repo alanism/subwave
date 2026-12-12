@@ -4,6 +4,8 @@ const panels = ['youtube', 'library', 'stations', 'settings', 'radio', 'studio']
 
 // Narrow capabilities only: no arbitrary IPC, paths, commands or filesystem.
 contextBridge.exposeInMainWorld('desktopPlayer', {
+  mixAdvice: (request,titles)=>ipcRenderer.invoke('studio:advice',request,titles),
+  studioProject: value => ipcRenderer.sendSync('studio:project', value),
   connectMidi: () => navigator.userActivation.isActive
     ? ipcRenderer.invoke('player:connect-midi') : Promise.resolve(false),
   skin: () => ipcRenderer.invoke('player:skin'),
@@ -27,7 +29,7 @@ contextBridge.exposeInMainWorld('desktopPlayer', {
   },
   initialPanel: () => ipcRenderer.invoke('player:initial-panel'),
   onCommand: callback => {
-    const listener = (_event, command) => { if (['open-files', 'new-playlist', 'toggle-playback', 'next', 'toggle-mute'].includes(command)) callback(command); };
+    const listener = (_event, command) => { if (['stop-all', 'open-files', 'new-playlist', 'toggle-playback', 'next', 'toggle-mute'].includes(command)) callback(command); };
     ipcRenderer.on('player:command', listener);
     return () => ipcRenderer.removeListener('player:command', listener);
   },
@@ -37,7 +39,7 @@ contextBridge.exposeInMainWorld('desktopPlayer', {
     return () => ipcRenderer.removeListener('player:panel', listener);
   },
   onAgentCommand: callback => {
-    const actions = ['status', 'play-track', 'play-source', 'play-download', 'stop', 'next', 'set-volume'];
+    const actions = ['mix-open','mix-edit','mix-preview','mix-render','status', 'play-track', 'play-source', 'play-download', 'stop', 'next', 'set-volume'];
     const listener = (_event, value) => {
       if (!value || typeof value.id !== 'string' || !actions.includes(value.action) || !value.args || typeof value.args !== 'object') return;
       void Promise.resolve().then(() => callback(value.action, value.args)).then(

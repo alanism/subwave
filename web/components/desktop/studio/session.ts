@@ -7,7 +7,12 @@ import { createMidi, type Message, type Route } from './midi';
 export const modes = { synth: 'Synth', keys: 'MIDI Keys', pads: 'MIDI Pads', dj: 'DJ' };
 export type Mode = keyof typeof modes;
 export type Section = 'guide' | 'midi';
+export type Snapshot = Partial<Record<Mode, unknown>>;
 type Device = {
+  status(): { playing: boolean };
+  snapshot(): unknown;
+  cross?(value: number): void;
+  sync?(deck: number): void;
   silence(): void;
   dispose(): void;
   message: Message;
@@ -50,12 +55,18 @@ const mountRules = `
 @media(max-width:700px){.readout {flex-direction:column;align-items:flex-start;gap:3px} #route-status {order:3}}
 `;
 
-export function createSession(panel: (name: Section) => void, error: (message: string) => void) {
+export function createSession(
+  panel: (name: Section) => void,
+  error: (message: string) => void,
+  saved: Snapshot,
+) {
   const mounted = new Map<Mode, ReturnType<typeof setup>>();
   let current: Mode | null = null,
-    volume = 1;
+    volume = 1,
+    blocked = false;
   const active = () => (current ? mounted.get(current) : undefined);
   const midi = createMidi((kind, key, value) => {
+    if (blocked) return;
     if (kind === 0xb0 && (key === 120 || key === 123)) silence();
     else active()?.device.message(kind, key, value);
   }, error);
@@ -71,8 +82,9 @@ export function createSession(panel: (name: Section) => void, error: (message: s
     let gain: GainNode | undefined;
     const device: Device = source.mount(root, {
       signal: controller.signal,
+      saved: saved[mode],
       panel,
-      active: () => current === mode,
+      active: () => !blocked && current === mode,
       sending: () => current === mode && midi.sending(),
       send: (kind: number, key: number, value: number) => {
         if (current === mode) midi.send(kind, key, value);
@@ -112,6 +124,7 @@ export function createSession(panel: (name: Section) => void, error: (message: s
     container.replaceChildren(element);
     const [width, height] = sizes[mode];
     const editor = element.shadowRoot!.querySelector<HTMLElement>('#sampler');
+    const sources = space.querySelector<HTMLElement>('[data-studio-sources]');
     const syncInfo = element.shadowRoot!.querySelector<HTMLElement>('#sync-info');
     const resize = () => {
       const narrow = space.clientWidth < 700;
@@ -120,11 +133,12 @@ export function createSession(panel: (name: Section) => void, error: (message: s
       const reserve =
         mode === 'dj'
           ? (compact ? 110 : 151) +
+            Math.max(0, (sources?.offsetHeight ?? 40) - 40) +
             (editor?.offsetHeight ? editor.offsetHeight + (compact ? 7 : 14) : 0) +
             (syncInfo?.offsetHeight ? syncInfo.offsetHeight + 10 : 0)
           : 96;
       const scale = Math.max(
-        narrow ? 0.84 : editor?.offsetHeight ? 0.43 : 0.5,
+        narrow ? 0.84 : editor?.offsetHeight ? 0.35 : 0.5,
         Math.min(1.18, available / width, (space.clientHeight - reserve) / height),
       );
       element.style.setProperty('--width', width + 'px');
@@ -137,6 +151,7 @@ export function createSession(panel: (name: Section) => void, error: (message: s
     const observer = new ResizeObserver(resize);
     observer.observe(space);
     if (editor) observer.observe(editor);
+    if (sources) observer.observe(sources);
     if (syncInfo) observer.observe(syncInfo);
     space.scrollTo(0, 0);
     stage.focus({ preventScroll: true });
@@ -150,6 +165,23 @@ export function createSession(panel: (name: Section) => void, error: (message: s
   return {
     activate,
     silence,
+    block(value: boolean) {
+      blocked = value;
+      if (value) silence();
+    },
+    snapshot() {
+      for (const [id, item] of mounted) saved[id] = item.device.snapshot();
+      return saved;
+    },
+    status() {
+      return { mode: current, ...active()?.device.status() };
+    },
+    cross(value: number) {
+      active()?.device.cross?.(value);
+    },
+    sync(deck: number) {
+      active()?.device.sync?.(deck);
+    },
     focus() {
       active()?.stage.focus({ preventScroll: true });
     },

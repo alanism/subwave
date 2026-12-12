@@ -63,6 +63,7 @@ export function LibraryPanel() {
   const [query, setQuery] = useState('');
   const { importDestination, setImportDestination } = desktop;
   const [playlistId, setPlaylistId] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [copyTrack, setCopyTrack] = useState('');
   const [copyDestination, setCopyDestination] = useState('');
   const playlistSelect = useRef<HTMLSelectElement>(null);
@@ -91,8 +92,27 @@ export function LibraryPanel() {
         <h3 id={`${uid}-tracks`}>Library tracks <span className={styles.count}>{data.allTracks.length}</span></h3>
         <div className={styles.filters}><label htmlFor={`${uid}-search`}>Find a track<input id={`${uid}-search`} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Title, artist or genre" /></label>
           <label htmlFor={`${uid}-filter`}>Show collection<select id={`${uid}-filter`} value={filter} onChange={event => setFilter(event.target.value)}>{data.stations.map(station => <option key={station.id} value={station.id}>{station.name}</option>)}</select></label></div>
+        {data.allTracks.length >= 2 && (
+          <div className={styles.actions}>
+            <span>{selectedIds.length ? selectedIds.length + ' of 16 in selection order' : 'Check tracks in playback order.'}</span>
+            <DesktopAction label="Mix selected" disabled={desktop.busy || selectedIds.length < 2}
+              onClick={() => desktop.mixTracks(selectedIds, 'Library selection')} />
+            {selectedIds.length > 0 && <DesktopAction label="Clear selection" onClick={() => setSelectedIds([])} />}
+          </div>
+        )}
         {!tracks.length ? <p className={styles.empty}>{data.allTracks.length ? 'No tracks match this search or collection.' : 'No audio files yet. Open files above or download a song from YouTube.'}</p>
-          : <ul className={styles.trackList}>{tracks.map(track => <li key={track.id}><TrackInfo track={track} /><DesktopAction label="Play" ariaLabel={`Play ${track.title}`} disabled={desktop.busy} onClick={() => void desktop.playTrack(track.id).catch(ignore)} /></li>)}</ul>}
+          : <ul className={styles.trackList}>{tracks.map(track => <li key={track.id}>
+            {data.allTracks.length >= 2 && (
+              <label className={styles.mixPick}>
+                <input type="checkbox" aria-label={`Select ${track.title} for mixing`}
+                  checked={selectedIds.includes(track.id)}
+                  disabled={!selectedIds.includes(track.id) && selectedIds.length >= 16}
+                  onChange={event => setSelectedIds(event.target.checked
+                    ? [...selectedIds, track.id] : selectedIds.filter(id => id !== track.id))} />
+                {selectedIds.includes(track.id) && selectedIds.indexOf(track.id) + 1}
+              </label>
+            )}
+            <TrackInfo track={track} /><DesktopAction label="Play" ariaLabel={`Play ${track.title}`} disabled={desktop.busy} onClick={() => void desktop.playTrack(track.id).catch(ignore)} /></li>)}</ul>}
         <details className={styles.details}><summary>Copy an existing track to another genre</summary><p>The original and its playlist memberships are kept.</p>
           <form className={styles.form} onSubmit={event => { event.preventDefault(); if (copyTrack && copyDestination) void desktop.run({ kind: 'copy', id: copyTrack, stationId: copyDestination }, 'Track added to the genre station.').catch(ignore); }}>
             <label htmlFor={`${uid}-copy-track`}>Track<select id={`${uid}-copy-track`} required value={copyTrack} onChange={event => setCopyTrack(event.target.value)}><option value="">Choose a track</option>{data.allTracks.map(track => <option key={track.id} value={track.id}>{track.title} — {track.artist} · {track.genre}</option>)}</select></label>
@@ -142,7 +162,9 @@ function PlaylistEditor({ playlist, onDeleted }: { playlist: DesktopPlaylist; on
   return <div className={styles.playlistEditor} data-playlist-editor>
     <h4>{playlist.name}</h4><p>{data.selected === playlist.id ? 'Current playback source · ' : ''}{playlist.count} {playlist.count === 1 ? 'track' : 'tracks'} · plays in the order below, then repeats.</p>
     <div className={styles.actions}><DesktopAction label="Play playlist" disabled={desktop.busy || !playlist.count} onClick={() => void desktop.selectSource(playlist.id, true).catch(ignore)} />
+      <DesktopAction label="Mix this playlist" disabled={desktop.busy || playlist.trackIds.length < 2 || playlist.trackIds.length > 16 || playlist.trackIds.length !== playlist.count} onClick={() => desktop.mixPlaylist(playlist.id)} />
       <DesktopAction label="Delete playlist" disabled={desktop.busy} onClick={() => void desktop.run({ kind: 'delete-playlist', id: playlist.id }, `${playlist.name} moved to Deleted playlists. Your audio files are kept.`).then(onDeleted).catch(ignore)} /></div>
+    {(playlist.trackIds.length<2 || playlist.trackIds.length>16 || playlist.count!==playlist.trackIds.length) && <p>Mixing needs 2 to 16 available library songs.</p>}
     <form className={styles.form} onSubmit={form.handleSubmit(async values => { try { await desktop.run({ kind: 'edit-playlist', id: playlist.id, name: values.name, trackIds: playlist.trackIds }, 'Playlist renamed.'); } catch {} })}>
       <TextField control={form.control} name="name" label="Playlist name" /><DesktopAction label="Save name" submit disabled={desktop.busy} />
     </form>

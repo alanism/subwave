@@ -12,7 +12,7 @@ The **Skin** menu switches between **Original** and **Enochian**. Appearance ins
 
 The **Player** menu opens **Studio**, **Library**, **Genre stations**, **YouTube downloads**, **Internet radio** and **Settings** inside the player. Opening or closing a panel keeps playback running. Closing the last window quits the app and stops its local services.
 
-Desktop 1.4.0 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 25 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets and native playback. See [agent setup and examples](../docs/agents.md).
+Desktop 1.7.0 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 29 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets, native playback and the mix workflow. See [agent setup and examples](../docs/agents.md).
 
 ## Add and play music
 
@@ -51,6 +51,7 @@ Playlists, saved radio presets, the selected collection, download records, prefe
 | --- | --- |
 | Show player | Ctrl+1 |
 | Studio | Ctrl+2 |
+| Stop all audio | Ctrl+Shift+Space |
 | Open audio files | Ctrl+O |
 | Library | Ctrl+L |
 | New playlist | Ctrl+N |
@@ -68,13 +69,19 @@ Playlists, saved radio presets, the selected collection, download records, prefe
 
 The existing transport shortcuts and Media Session controls remain available. Launch flags `--studio`, `--library`, `--stations`, `--youtube`, `--radio` and `--settings` open those panels directly.
 
-## Sampling and beat sync (1.6.0)
+## Auto Mix and Studio projects (1.7.0)
+
+Choose **Mix this playlist** on a library playlist or review a public playlist link under YouTube. The [Studio guide](../owners_manual.md#build-a-mix-from-a-playlist) covers transition previews, locks, manual takeover and export. Studio saves one draft as `studio-project.json` in the desktop profile. Keep the source files available. Playback and MIDI connections stay off when the project reopens.
+
+**Ask Subwave** uses a small offline command parser by default. For other wording, start a dedicated local inference server with an OpenAI-compatible chat completions endpoint. Launch Subwave with `SUBWAVE_MIX_MODEL` set to the server’s model ID and optionally `SUBWAVE_MIX_PORT` (default 11434) and `SUBWAVE_MIX_KEY`. Choose **AI connection** in Auto Mix. The desktop process sends the request and ordered titles to `127.0.0.1`. The response is restricted to transition style, transition number, closing track number and rising tempo. It can only revise the draft. For control through Hermes, use the [MCP mix tools](../docs/agents.md#studio-and-auto-mix).
+
+## Sampling and beat sync
 
 **Sample** in Recent YT downloads opens a finished MP3 on deck 1. Either deck also accepts a library ID or a completed download directly. The [playing guide](../owners_manual.md#sample-a-song) covers cuts, pads, WAV export and beat matching.
 
-The local service validates both kinds of IDs against the existing catalogs. The decoder reads an opened MP3 via a child file descriptor on Linux. Tempo analysis uses up to 96 seconds of mono audio at 8 kHz. A sample request decodes up to 60 seconds plus the short overlap used for the join. The service tracks FFmpeg children and stops canceled work. Regular deck playback still uses byte ranges. Only the selected loops are buffered in Studio.
+The local service validates both kinds of IDs against the existing catalogs. The decoder reads an opened MP3 via a child file descriptor on Linux. Tempo analysis uses up to two 96-second sections of mono audio at 8 kHz. A sample request decodes up to 60 seconds plus the short overlap used for the join. The service tracks FFmpeg children and stops canceled work. Regular deck playback still uses byte ranges. Only the selected loops are buffered in Studio.
 
-**Beat Sync** locks one deck to the other. The master speed determines the target BPM, and the follower aligns to the nearest beat. A change to the follower's tempo control releases the lock. Manual BPM and beat placement last until you replace the song or close Studio.
+**Beat Sync** locks one deck to the other. The master speed determines the target BPM, and the follower aligns to the nearest beat. A change to the follower's tempo control releases the lock. Manual BPM and beat placement last until you replace the song.
 
 ## Runtime requirements
 

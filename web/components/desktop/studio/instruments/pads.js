@@ -919,8 +919,41 @@ export function mount(dom, host) {
   listen(document, 'visibilitychange', () => {
     if (document.hidden) suspend();
   });
+  const saved = host.saved;
+  if (
+    saved?.scenes?.length === 3 &&
+    saved.scenes.every(
+      s => Array.isArray(s.sequence) && s.sequence.length === 16 && [4, 8, 16].includes(s.size),
+    )
+  ) {
+    lab.scenes.forEach((scene, i) => {
+      scene.sequence = saved.scenes[i].sequence;
+      scene.size = saved.scenes[i].size;
+    });
+    if (lab.scenes[saved.scene]) S.scene = saved.scene;
+    S.size = lab.scenes[S.scene].size;
+    Object.assign(lab.params, saved.params);
+    if (saved.padParams?.length === 16) lab.padParams = saved.padParams;
+    if (Number.isFinite(saved.volume)) volume(saved.volume);
+    if (Number.isInteger(saved.kit)) S.kit = saved.kit;
+    if (Number.isInteger(saved.octave)) S.octave = saved.octave;
+    syncKnobs();
+  }
   render();
   return {
+    snapshot: () => ({
+      scene: S.scene,
+      kit: S.kit,
+      octave: S.octave,
+      volume: S.volume,
+      params: lab.params,
+      padParams: lab.padParams,
+      scenes: lab.scenes.map(({ sequence, size }) => ({ sequence, size })),
+    }),
+    status: () => ({
+      playing: S.playing || lab.held.size > 0 || lab.voices.size > 0,
+      scene: S.scene + 1,
+    }),
     silence: suspend,
     dispose: suspend,
     message(kind, n, v) {

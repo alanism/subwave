@@ -10,6 +10,9 @@ import { useYoutubeDownloads } from '@/components/admin/youtube/queries';
 import type { DesktopTrack, YoutubeJob } from '@/lib/schemas.generated';
 import { createSession, modes, type Mode, type Section } from './session';
 import '../../skins/enochian/vendor/fonts.css';
+import { loadProject, saveProject, type Controls } from './project';
+import { MixBoard, useMix } from './MixBoard';
+import type { Song, SetList } from './mix';
 import styles from './Studio.module.css';
 
 const guides = {
@@ -28,7 +31,7 @@ const guides = {
   dj: [
     'Select a library track or use a practice loop on each deck. Press Play on either side. Drag a jog wheel to seek. Hold Shift while dragging to scan the whole track. Adjust EQ and slide the crossfader to mix. Preview solos one deck through the same speakers.',
     'Press Beat Sync on the deck that should follow the other. Play both decks. Press it again to release sync, or double-click the tempo fader to reset speed. If the beat is unclear, open Sample, enter the BPM and use Set beat at a known downbeat.',
-    'Open Sample on a song. Choose seconds for exact duration or bars for a whole number of beats in 4/4. Use Here to mark the playhead. Play loop auditions the cut. Save WAV exports at original speed. Song returns to the track.',
+    'Open Sample on a song. Choose seconds for exact duration or bars for a whole number of beats in 4/4. Use Here to mark the playhead. Play loop auditions the cut. Save loop WAV exports at original speed. Song returns to the track.',
     'Cue stops and rewinds. Shift plus a top pad sets a hot cue. Use Send to pad to replace a lower drum with the current loop. Tap that pad to start or stop it, or turn Shift on and tap to restore the drum.',
   ],
 };
@@ -43,10 +46,16 @@ const modeIds = Object.keys(modes) as Mode[];
 const empty: DesktopTrack[] = [];
 
 export default function Studio({
+  controls: controlsRef,
+  lists,
+  requestedMix,
   tracks = empty,
   initialDownload,
   onCloseAutoFocus,
 }: {
+  controls: React.MutableRefObject<Controls | null>;
+  lists: SetList[];
+  requestedMix: SetList | null;
   tracks?: DesktopTrack[];
   initialDownload?: YoutubeJob | null;
   onCloseAutoFocus: (event: Event) => void;
@@ -57,10 +66,16 @@ export default function Studio({
   const [finish, setFinish] = useState(() =>
     ['enochian-obsidian', 'classic-dark'].includes(theme?.effectiveId || '') ? 'obsidian' : 'ivory',
   );
-  const [mode, setMode] = useState<Mode>(initialDownload ? 'dj' : 'synth');
+  const [draft] = useState(loadProject);
+  const [mode, setMode] = useState<Mode>(initialDownload || requestedMix ? 'dj' : draft.mode);
+  const [board, showBoard] = useState(!!requestedMix || (!initialDownload && !!draft.board));
+  const [saved, setSaved] = useState(draft.unreadable ? 'Draft unavailable' : 'Autosave');
+  const currentProject = useRef(draft);
+  const last = useRef('');
+  const handled = useRef<SetList | null>(null);
   const [section, setSection] = useState<Section | null>(null);
   const [notice, setNotice] = useState('');
-  const [session] = useState(() => createSession(setSection, setNotice));
+  const [session] = useState(() => createSession(setSection, setNotice, draft.devices));
   const mount = useRef<HTMLDivElement>(null),
     space = useRef<HTMLDivElement>(null);
   const { adminFetch } = useAdminAuth();
@@ -73,10 +88,103 @@ export default function Studio({
       artist: job.video?.artist || 'YouTube',
       duration: job.video?.duration || 0,
     }));
-  const [tracksOnDeck, setTracksOnDeck] = useState([
-    initialDownload ? 'yt-' + initialDownload.id : '',
-    '',
-  ]);
+  const [tracksOnDeck, setTracksOnDeck] = useState(() => {
+    const stored = draft.devices.dj as { decks?: { id: string }[] } | undefined;
+    return [
+      initialDownload ? 'yt-' + initialDownload.id : stored?.decks?.[0]?.id || '',
+      stored?.decks?.[1]?.id || '',
+    ];
+  });
+  function loadPair(rows: Song[]) {
+    session.silence();
+    for (const [i, row] of rows.slice(0, 2).entries())
+      session.load(i, row.id, row.duration, row.title);
+    session.cross(0);
+    setTracksOnDeck([rows[0]!.id, rows[1]!.id]);
+  }
+  const mixer = useMix(
+    draft.mix,
+    tracks,
+    loadPair,
+    () => {
+      stop();
+      session.silence();
+    },
+    muted ? 0 : volume,
+  );
+  function takeOver() {
+    mixer.cancel();
+    showBoard(false);
+    setMode('dj');
+    setSection(null);
+  }
+  function stopAll() {
+    stop();
+    mixer.cancel();
+    session.silence();
+  }
+  function nextSong() {
+    if (!mixer.mix) return;
+    const song = mixer.songs[mixer.mix.next];
+    if (!song) return;
+    const state = session.status() as {
+      crossfader?: number;
+      decks?: { playing: boolean; pending: boolean }[];
+    };
+    const i = state.crossfader === 0 ? 1 : state.crossfader === 100 ? 0 : -1;
+    if (i < 0 || state.decks?.[i]?.playing || state.decks?.[i]?.pending) {
+      setSaved('Fade fully and stop the other deck');
+      return;
+    }
+    session.load(i, song.id, song.duration, song.title);
+    setTracksOnDeck(ids => ids.map((id, k) => (k === i ? song.id : id)));
+    mixer.advance();
+  }
+  useLayoutEffect(() => {
+    controlsRef.current = {
+      stop: () => {
+        mixer.cancel();
+        session.silence();
+      },
+      status: () => {
+        const device = session.status(),
+          mix = mixer.status();
+        return { ...device, playing: !!device.playing || mix.playing, mix, board };
+      },
+      command: (action, args) => {
+        if (!board) throw new Error('Manual control is active. Open Auto Mix to return control.');
+        mixer.command(action, args);
+      },
+    };
+    return () => {
+      controlsRef.current = null;
+    };
+  });
+  useLayoutEffect(() => {
+    currentProject.current = { ...draft, mode, board, mix: mixer.mix };
+  }, [draft, mode, board, mixer.mix]);
+  useLayoutEffect(() => {
+    const persist = () => {
+      if (draft.unreadable) return;
+      try {
+        const data = JSON.stringify({ ...currentProject.current, devices: session.snapshot() });
+        if (data === last.current) return;
+        if (!saveProject(data)) throw new Error();
+        last.current = data;
+        setSaved('Saved');
+      } catch {
+        setSaved('Could not save');
+      }
+    };
+    const timer = setInterval(persist, 1800);
+    window.addEventListener('pagehide', persist);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pagehide', persist);
+      session.silence();
+      persist();
+    };
+  }, [draft, session]);
   const [access, setAccess] = useState<MIDIAccess | null>(null);
   const [ports, setPorts] = useState<(MIDIInput | MIDIOutput)[]>([]);
   const [port, setPort] = useState<MIDIInput | MIDIOutput | null>(null);
@@ -92,6 +200,24 @@ export default function Studio({
     [session],
   );
   useLayoutEffect(() => session.activate(mode, mount.current!, space.current!), [mode, session]);
+  useLayoutEffect(() => {
+    session.block(board);
+  }, [session, board]);
+  useLayoutEffect(() => {
+    if (!requestedMix || requestedMix === handled.current) return;
+    if (mode !== 'dj') {
+      setMode('dj');
+      return;
+    }
+    handled.current = requestedMix;
+    showBoard(true);
+    setSection(null);
+    try {
+      mixer.open(requestedMix);
+    } catch (error) {
+      setSaved(error instanceof Error ? error.message : 'Could not load this playlist.');
+    }
+  }, [requestedMix, mode, mixer]);
   useLayoutEffect(() => {
     if (!initialDownload) return;
     session.load(
@@ -157,6 +283,15 @@ export default function Studio({
       className={styles.studio}
       data-finish={finish}
       aria-describedby={undefined}
+      onOpenAutoFocus={event => {
+        const active = mount.current
+          ?.closest('[role="dialog"]')
+          ?.querySelector<HTMLElement>('nav [aria-pressed="true"]');
+        if (active) {
+          event.preventDefault();
+          active.focus();
+        }
+      }}
       onCloseAutoFocus={onCloseAutoFocus}
       onKeyDown={event => event.stopPropagation()}
       onEscapeKeyDown={event => {
@@ -175,8 +310,10 @@ export default function Studio({
             <button
               key={id}
               type="button"
-              aria-pressed={mode === id}
+              aria-pressed={!board && mode === id}
               onClick={() => {
+                mixer.cancel();
+                showBoard(false);
                 setMode(id);
                 setSection(null);
                 if (mode === id) session.focus();
@@ -185,16 +322,51 @@ export default function Studio({
               {modes[id]}
             </button>
           ))}
+          <button
+            type="button"
+            aria-pressed={board}
+            onClick={() => {
+              setMode('dj');
+              setSection(null);
+              showBoard(true);
+            }}
+          >
+            Auto Mix
+          </button>
         </nav>
         <Dialog.Close className={styles.back}>
           <ArrowLeft aria-hidden size={22} />
           Player
         </Dialog.Close>
       </header>
-      <div ref={space} className={styles.space}>
+      {board && (
+        <div className={styles.boardSpace}>
+          <MixBoard state={mixer} lists={lists} manual={takeOver} />
+        </div>
+      )}
+      <div ref={space} className={styles.space} hidden={board}>
         <div className={styles.rack}>
           {mode === 'dj' && (
-            <div className={styles.sources}>
+            <div className={styles.sources} data-studio-sources>
+              {mixer.mix && (
+                <div className={styles.queue}>
+                  <b>{mixer.mix.name}</b>
+                  <span>
+                    {mixer.mix.next < mixer.mix.ids.length
+                      ? 'Next · ' + (mixer.songs[mixer.mix.next]?.title || 'Unavailable')
+                      : 'End of queue'}
+                  </span>
+                  {mixer.mix.next < mixer.mix.ids.length && (
+                    <button
+                      type="button"
+                      title="Fade fully to one side, pause the other deck, then load the next song."
+                      onClick={nextSong}
+                    >
+                      Load next
+                    </button>
+                  )}
+                </div>
+              )}
               {[0, 1].map(i => (
                 <div className={styles.picker} key={i}>
                   <label>
@@ -277,7 +449,8 @@ export default function Studio({
               ))}
               <p>
                 Use the arrow keys on a focused knob or fader. Double-click to reset it. Switching
-                modes stops the sound and keeps your work. Returning to Player clears this session.
+                modes stops the sound and keeps your work. Your local project saves automatically.
+                Reopen Studio to resume with sound off.
               </p>
             </>
           ) : (
@@ -349,23 +522,38 @@ export default function Studio({
       <footer className={styles.bar}>
         <div className={styles.tools}>
           <button
+            className={styles.stop}
             type="button"
-            aria-expanded={section === 'guide'}
-            onClick={() => (section === 'guide' ? closeSection() : setSection('guide'))}
+            title="Stop all audio · Ctrl+Shift+Space"
+            onClick={stopAll}
           >
-            <Keyboard aria-hidden size={24} />
-            Playing guide
+            Stop all
           </button>
-          <button
-            type="button"
-            aria-expanded={section === 'midi'}
-            onClick={() => (section === 'midi' ? closeSection() : setSection('midi'))}
-          >
-            <Cable aria-hidden size={18} />
-            {route
-              ? (route.type === 'input' ? 'MIDI In' : 'MIDI Out') + ' · ' + (channel + 1)
-              : 'MIDI'}
-          </button>
+          <span className={styles.saved} role="status">
+            {saved}
+          </span>
+          {!board && (
+            <button
+              type="button"
+              aria-expanded={section === 'guide'}
+              onClick={() => (section === 'guide' ? closeSection() : setSection('guide'))}
+            >
+              <Keyboard aria-hidden size={24} />
+              Playing guide
+            </button>
+          )}
+          {!board && (
+            <button
+              type="button"
+              aria-expanded={section === 'midi'}
+              onClick={() => (section === 'midi' ? closeSection() : setSection('midi'))}
+            >
+              <Cable aria-hidden size={18} />
+              {route
+                ? (route.type === 'input' ? 'MIDI In' : 'MIDI Out') + ' · ' + (channel + 1)
+                : 'MIDI'}
+            </button>
+          )}
           {tunedIn && (
             <button type="button" onClick={stop}>
               Stop player

@@ -19,6 +19,8 @@ import { LibraryPanel, SettingsPanel, StationsPanel } from './DesktopPanels';
 import styles from './DesktopSurface.module.css';
 
 export { useDesktopSurface } from './DesktopContext';
+import type { Controls } from './studio/project';
+import type { SetList } from './studio/mix';
 const Studio = dynamic(() => import('./studio/Studio'), { loading: () => <p role="status">Opening Studio…</p> });
 const YoutubePanel = dynamic(() => import('@/components/admin/youtube/YoutubePanel'), { loading: () => <p role="status">Opening YouTube…</p> });
 const titles: Record<DesktopPanel, string> = { studio: 'Studio', youtube: 'YouTube & Recent downloads', library: 'Library & Playlists', stations: 'Genre stations', settings: 'Local settings', radio: 'Internet radio' };
@@ -42,6 +44,8 @@ function Surface({ children }: { children: ReactNode }) {
   const skin = useSkinSelection();
   const { play, stop, toggleMute, setVolume, transportIntent, isTunedIn } = usePlayerActions();
   const { audioRef } = usePlayerAudio();
+  const controls = useRef<Controls|null>(null);
+  const [requestedMix, requestMix]=useState<SetList|null>(null);
   const [sampleJob, setSampleJob] = useState<YoutubeJob | null>(null);
   const [panel, setPanel] = useState<DesktopPanel | null>(null);
   const [importing, setImporting] = useState(false);
@@ -59,7 +63,7 @@ function Surface({ children }: { children: ReactNode }) {
   const playerButton = useRef<HTMLButtonElement>(null);
   const openPanel = useCallback((next: DesktopPanel | null) => {
     if (next && document.activeElement instanceof HTMLElement && document.activeElement !== document.body && !document.activeElement.closest('[role="dialog"]')) focusReturn.current = document.activeElement;
-    if (next !== 'studio') setSampleJob(null);
+    if (next !== 'studio') { setSampleJob(null); requestMix(null); }
     if (next !== 'library') setNewPlaylistRequest(0);
     setPanel(next);
   }, []);
@@ -154,7 +158,8 @@ function Surface({ children }: { children: ReactNode }) {
     setNotice('Downloaded MP3 selected.');
   }
   const handleDesktopCommand = useEffectEvent((action: DesktopCommand) => {
-    if (action === 'open-files') void openFiles();
+    if(action==='stop-all'){stop(); controls.current?.stop();}
+    else if (action === 'open-files') void openFiles();
     else if (action === 'new-playlist') { openPanel('library'); setNewPlaylistRequest(value => value + 1); }
     else if (action === 'toggle-mute') toggleMute();
     else if (action === 'toggle-playback') {
@@ -167,11 +172,29 @@ function Surface({ children }: { children: ReactNode }) {
   const handleAgentCommand = useEffectEvent(async (action: DesktopAgentAction, args: Record<string, unknown>) => {
     const snapshot = () => {
       const audio = audioRef.current;
-      return { playing: !!audio && !audio.paused && audio.readyState >= 2, tunedIn: isTunedIn(),
+      const studio=controls.current?.status()??null;
+      const receiverPlaying=!!audio && !audio.paused && audio.readyState >= 2;
+      return {studio,receiverPlaying,playing:Boolean(studio?.playing)||receiverPlaying, tunedIn: isTunedIn(),
         volume: Math.round((audio?.volume ?? 0) * 100), muted: audio?.volume === 0,
         currentTime: audio?.currentTime || 0, error: audio?.error?.message || null };
     };
-    if (action === 'stop') stop();
+    if (action === 'stop') { stop();controls.current?.stop(); }
+    else if(action==='mix-open'){
+      const data=(await library.refetch()).data;
+      const set=data?.playlists.find(p=>p.id===args.playlistId&&!p.deletedAt);
+      if(!set||set.count!==set.trackIds.length||set.count<2||set.count>16)throw new Error('Choose a playlist of 2 to 16 available songs.');
+      openMix(set);
+      for(let i=0;i<80;i++){
+        await new Promise(resolve=>setTimeout(resolve,50));
+        const active=controls.current?.status().mix as {ids?:string[]} | undefined;
+        if(active?.ids?.join()===set.trackIds.join())return snapshot();
+      }
+      throw new Error('Check Studio before retrying.');
+    } else if(action.startsWith('mix-')){
+      if(!controls.current)throw new Error('Open a mix first.');
+      controls.current.command(action,args);
+      await new Promise(resolve=>setTimeout(resolve,60));
+    }
     else if (action === 'play-track') await playTrack(String(args.trackId));
     else if (action === 'play-source') await selectSource(String(args.sourceId), true);
     else if (action === 'play-download') await playDownload(String(args.jobId));
@@ -183,11 +206,11 @@ function Surface({ children }: { children: ReactNode }) {
     }
     if (action.startsWith('play-')) {
       const intent = transportIntent.current, deadline = Date.now() + 12_000;
-      while (!snapshot().playing && Date.now() < deadline && intent === transportIntent.current && isTunedIn()) {
+      while (!snapshot().receiverPlaying && Date.now() < deadline && intent === transportIntent.current && isTunedIn()) {
         if (audioRef.current?.error) throw new Error(audioRef.current.error.message || 'Audio could not play.');
         await new Promise(resolve => setTimeout(resolve, 50));
       }
-      if (!snapshot().playing) throw new Error(isTunedIn() ? 'Playback did not start. Check the selected file and audio output, then retry.' : 'Playback is stopped. The earlier request did not start audio.');
+      if (!snapshot().receiverPlaying) throw new Error(isTunedIn() ? 'Playback did not start. Check the selected file and audio output, then retry.' : 'Playback is stopped. The earlier request did not start audio.');
     }
     return snapshot();
   });
@@ -200,7 +223,12 @@ function Surface({ children }: { children: ReactNode }) {
     (focusReturn.current?.isConnected ? focusReturn.current : playerButton.current)?.focus();
   }
   function sampleDownload(job: YoutubeJob) { setSampleJob(job); openPanel('studio'); }
-  const context = { sampleDownload, panel, openPanel, library, busy: command.isPending, pendingKind: command.isPending ? command.variables?.kind ?? null : null, importing, importDestination, setImportDestination, newPlaylistRequest, openFiles, run, selectSource, saveRadioPreset, playTrack, playDownload };
+  function openMix(set:SetList){stop(); controls.current?.stop();setSampleJob(null);requestMix({...set});openPanel('studio')}
+  function mixPlaylist(id:string){
+    const p=library.data?.playlists.find(row=>row.id===id&&!row.deletedAt);
+    if(p)openMix(p);
+  }
+  const context = { mixTracks: (trackIds: string[], name: string) => openMix({ name, trackIds }),mixPlaylist,sampleDownload, panel, openPanel, library, busy: command.isPending, pendingKind: command.isPending ? command.variables?.kind ?? null : null, importing, importDestination, setImportDestination, newPlaylistRequest, openFiles, run, selectSource, saveRadioPreset, playTrack, playDownload };
   const operationStatus = command.isPending && command.variables ? operationLabels[command.variables.kind] : notice;
   return <DesktopContext.Provider value={context}>
     <div className={styles.surface} data-skin={skin?.effectiveId}>
@@ -219,7 +247,7 @@ function Surface({ children }: { children: ReactNode }) {
       <Dialog.Root open={panel !== null} onOpenChange={open => { if (!open) openPanel(null); }}>
         <Dialog.Portal>
           <Dialog.Overlay className={styles.overlay} />
-          {panel === 'studio' ? <Studio initialDownload={sampleJob} tracks={library.data?.allTracks} onCloseAutoFocus={restoreFocus} /> :
+          {panel === 'studio' ? <Studio controls={controls} requestedMix={requestedMix} lists={library.data?.playlists.filter(p=>!p.deletedAt)??[]} initialDownload={sampleJob} tracks={library.data?.allTracks} onCloseAutoFocus={restoreFocus} /> :
           <Dialog.Content className={styles.dialog} aria-describedby={undefined} onKeyDown={event => event.stopPropagation()}
             onCloseAutoFocus={restoreFocus}>
             <div className={styles.dialogHeader}><Dialog.Title>{panel ? titles[panel] : ''}</Dialog.Title><Dialog.Close asChild><Button type="button" variant="outline" aria-label="Close local panel">Close · Esc</Button></Dialog.Close></div>

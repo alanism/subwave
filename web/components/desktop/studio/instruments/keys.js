@@ -782,7 +782,20 @@ export function mount(dom, host) {
       host.send(0xb0, 20 + index, clamp(Math.round(((v - min) / (max - min)) * 127), 0, 127));
     }
   });
+  if (host.saved) {
+    for (const [name, [min, max]] of Object.entries(CONFIG)) {
+      const v = host.saved[name];
+      if (Number.isInteger(v) && v >= min && v <= max) parameter(name, v);
+    }
+    if (host.saved.scale) $('scale-toggle').click();
+    if (host.saved.arp) setArp(true);
+    if (Number.isFinite(host.saved.mod)) setStrip('mod', host.saved.mod);
+    if (Number.isInteger(host.saved.preset) && host.saved.preset >= 0 && host.saved.preset < 4)
+      dom.querySelector('[data-pad="' + (host.saved.preset + 8) + '"]')?.click();
+  }
   return {
+    snapshot: () => ({ ...state, bend: 0 }),
+    status: () => ({ playing: held.size > 0 || voices.size > 0 }),
     silence: haltAudio,
     dispose: haltAudio,
     message(kind, n, v) {

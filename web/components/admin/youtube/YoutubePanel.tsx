@@ -58,6 +58,44 @@ export default function YoutubePanel() {
   const stationName = (id: string) => stations.find(s => s.id === id)?.name || id;
   const matchingRoute = (video: YoutubeVideo) => jobs.find(j => j.videoId === video.id);
   const stationOptions = [{ value: '__auto__', label: 'Auto · match the genre station' }, ...routes.map(r => ({ value: r.stationId, label: `${r.genre} · ${stationName(r.stationId)}` }))];
+  const [picks,setPicks]=useState<string[]>([]);
+  const [mixInfo,setMixInfo]=useState('');
+  const [preparing,setPreparing]=useState(false);
+  let playlist='';
+  if(desktop&&preferences.query){
+    try{
+      const url=new URL(preferences.query);
+      if(url.protocol==='https:' && !url.username && !url.password && !url.port &&
+        ['www.youtube.com','music.youtube.com','youtube.com','m.youtube.com'].includes(url.hostname)&&url.pathname==='/playlist')
+        playlist=url.searchParams.get('list')||'';
+    }catch{/* search terms are not URLs */}
+  }
+  const pick=(id:string,title:string)=><label className={styles.mixPick}><input type="checkbox" aria-label={'Select '+title+' for mixing'} disabled={preparing||(!picks.includes(id)&&picks.length>=16)} checked={picks.includes(id)} onChange={e=>{
+    setMixInfo('');setPicks(e.target.checked?[...picks,id]:picks.filter(v=>v!==id));
+  }}/> {picks.includes(id)?'Mix #'+(picks.indexOf(id)+1):'Select for mix'}</label>;
+  const pickedJobs=picks.map(id=>jobs.find(j=>j.videoId===id));
+  const readyToMix=pickedJobs.every(j=>j&&['ready','imported'].includes(j.state));
+  const toQueue=pickedJobs.filter(j=>!j||j.state==='failed').length;
+  async function prepareMix(){
+    if(!desktop||preparing)return;
+    setPreparing(true);
+    try{
+      if(!readyToMix){
+        for(const [index,job] of pickedJobs.entries()){
+          if(!job)await download.mutateAsync({url:'https://www.youtube.com/watch?v='+picks[index],autoImport:false});
+          else if(job.state==='failed')await retry.mutateAsync(job.id);
+        }
+        setMixInfo('Check progress in Recent. When ready, choose Mix selected.');
+        return;
+      }
+      setMixInfo('Adding any unfiled songs to Local files…');
+      for(const job of pickedJobs)if(job&&!job.copies.length)await add.mutateAsync({id:job.id,stationId:'local-files'});
+      const refreshed=await desktop.library.refetch();
+      const ids=pickedJobs.map(j=>refreshed.data?.allTracks.find(t=>t.filename===j?.filename)?.id);
+      if(ids.some(v=>!v))throw new Error('A selected song is missing. Refresh Library and try again.');
+      desktop.mixTracks(ids as string[], 'YouTube selection');
+    }catch(e){setMixInfo(message(e))}finally{setPreparing(false)}
+  }
   const isVideoUrl = !!youtubeVideoId(preferences.query || '');
   const busy = search.isPending || download.isPending;
   const canDownload = !!tools.data?.ytDlp.available && !!tools.data?.ffmpeg.available;
@@ -94,8 +132,8 @@ export default function YoutubePanel() {
     {editing && destinations.data && <RouteEditor initial={routes} stations={stations} adminFetch={adminFetch} onSaved={() => setEditing(false)} />}
 
     <section className={styles.searchSection} aria-labelledby={`${uid}-search-title`}>
-      <h2 id={`${uid}-search-title`}>Search YouTube or paste a video URL</h2>
-      <form onSubmit={form.handleSubmit(values => {
+      <h2 id={`${uid}-search-title`}>Search YouTube or paste a {desktop?'video or playlist':'video'} URL</h2>
+      <form onSubmit={playlist?(event=>{event.preventDefault();form.clearErrors('query');search.mutate({query:playlist,playlist:true})}):form.handleSubmit(values => {
         if (youtubeVideoId(values.query)) download.mutate({ url: values.query, autoImport: values.autoImport, ...(values.stationId ? { stationId: values.stationId } : {}) });
         else search.mutate({ query: values.query });
       })}>
@@ -105,11 +143,11 @@ export default function YoutubePanel() {
             return <Field data-invalid={aria.invalid || undefined}>
               <FieldLabel {...aria.labelProps}>Song, artist or YouTube URL</FieldLabel>
               {classic ? <input {...aria.controlProps} className={styles.classicSearch} type="search" autoComplete="off" {...field} value={field.value || ''} placeholder="Song, artist or YouTube URL" /> : <SourceSearch {...aria.controlProps} finish={finish} value={field.value || ''} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} placeholder="Song, artist or YouTube URL" />}
-              <FieldDescription {...aria.descriptionProps}>{classic ? '' : 'Open the red control. '}Search by song or artist, or paste a video URL and press Enter to download.</FieldDescription>
+              <FieldDescription {...aria.descriptionProps}>{classic ? '' : 'Open the red control. '}Search by song or artist, or paste a video URL and press Enter to download.{desktop && ' Paste a playlist link to review songs first.'}</FieldDescription>
               <FieldError {...aria.errorProps} errors={fieldState.error ? [fieldState.error] : undefined} />
             </Field>;
           }} />
-          <div className={styles.searchAction}><DesktopAction label={download.isPending ? 'Queuing' : search.isPending ? 'Searching' : isVideoUrl ? 'Download MP3' : 'Search'} submit disabled={busy || !canDownload} /></div>
+          <div className={styles.searchAction}><DesktopAction label={download.isPending ? 'Queuing' : search.isPending ? 'Searching' : playlist?'Review playlist':isVideoUrl ? 'Download MP3' : 'Search'} submit disabled={busy || !canDownload} /></div>
         </div>
         <div className={styles.preferences}>
           <SelectField control={form.control} name="stationId" label="Destination station" options={stationOptions} emptyValue="__auto__" />
@@ -122,14 +160,27 @@ export default function YoutubePanel() {
           }} />
         </div>
       </form>
+      {desktop&&picks.length>0&&<div className={styles.preferences}>
+        <details>
+          <summary>{picks.length} of 16 selected · Review playback order</summary>
+          <ol className={styles.mixOrder}>{picks.map((id, i) => (
+            <li key={id}>{search.data?.videos.find(v => v.id === id)?.title || pickedJobs[i]?.video?.title || id}</li>
+          ))}</ol>
+          <p>Unfiled songs will be added to Local files.</p>
+        </details>
+        <DesktopAction label={preparing?'Preparing':readyToMix?'Mix selected':toQueue?'Download selected ('+toQueue+')':'Downloading…'} disabled={preparing||picks.length<2||(!readyToMix&&!toQueue)} onClick={()=>void prepareMix()}/>
+        <DesktopAction label="Clear selection" disabled={preparing} onClick={()=>{setPicks([]);setMixInfo('')}}/>
+        {mixInfo&&<span role="status">{mixInfo}</span>}
+      </div>}
       {(search.error || download.error) && <p role="alert" className={styles.error}>{message(search.error || download.error)}</p>}
       {search.isPending && (classic ? <p role="status">Searching YouTube…</p> : <SourceDisplay>SEARCHING YOUTUBE…</SourceDisplay>)}
       {search.data && !search.isPending && <div className={styles.results} aria-live="polite">
         <h3>{search.data.videos.length ? `${search.data.videos.length} ${search.data.videos.length === 1 ? 'result' : 'results'}` : 'No songs found. Try another search.'}</h3>
+        {search.data.skipped!==undefined&&<p>Showing up to 100 entries · {search.data.skipped} unavailable or repeated. Select 2 to 16 songs to make a set.</p>}
         {search.data.videos.map(video => {
           const existing = matchingRoute(video);
           return <article className={styles.result} key={video.id}>
-            <div><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><p>{video.artist}</p><small>{video.channel} · {duration(video.duration)}</small></div>
+            <div><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><p>{video.artist}</p><small>{video.channel} · {duration(video.duration)}</small>{desktop&&pick(video.id,video.title)}</div>
             <DesktopAction label={existing?.state === 'failed' ? 'Retry download' : existing ? 'View download' : 'Download MP3'} disabled={download.isPending || retry.isPending || !canDownload} onClick={() => {
               if (existing?.state === 'failed') retry.mutate(existing.id);
               else if (existing) { setFilter('all'); requestAnimationFrame(() => { const row = document.getElementById(`${uid}-${existing.id}`); row?.scrollIntoView({ block: 'center' }); row?.focus(); }); }
@@ -149,7 +200,7 @@ export default function YoutubePanel() {
       {tools.data && !tools.data.libraryWritable && <p className={styles.notice}>Downloads are available here. Connect a writable station music folder in <Link href="#youtube-setup">setup</Link> to add them to Subwave.</p>}
       {!shown.length && <div className={styles.empty}>{downloads.isPending ? 'Loading downloads…' : jobs.length ? 'No downloads match this filter.' : 'No downloads yet. Search above or paste a YouTube video URL.'}</div>}
       {shown.map(job => <article className={styles.download} key={job.id} id={`${uid}-${job.id}`} tabIndex={-1}>
-        <div className={styles.downloadInfo}><span className={styles.status} role="status">{stateLabel(job)}</span><h3>{job.video?.title || job.videoId}</h3><p>{job.video?.artist || 'Waiting for song details'}</p>
+        <div className={styles.downloadInfo}><span className={styles.status} role="status">{stateLabel(job)}</span><h3>{job.video?.title || job.videoId}</h3>{desktop&&job.filename&&pick(job.videoId,job.video?.title||job.videoId)}<p>{job.video?.artist || 'Waiting for song details'}</p>
           <small>{new Date(job.createdAt).toLocaleString()} {job.video?.duration ? `· ${duration(job.video.duration)}` : ''}</small>
           {job.suggestedStationId && !job.copies.length && <p>Genre match: {stationName(job.suggestedStationId)}</p>}
           {job.state === 'ready' && !job.suggestedStationId && !job.copies.length && <p>{desktop ? 'Add & play keeps a copy in Local files. You can also choose a genre below.' : 'Choose a genre station below.'}</p>}

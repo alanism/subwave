@@ -2,7 +2,7 @@
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, utilityProcess } = require('electron');
 const { createServer } = require('node:net');
-const { appendFileSync, existsSync, mkdirSync } = require('node:fs');
+const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { ConfigStore, stationUrl, SKINS } = require('./config.cjs');
 const { startGateway } = require('./gateway.cjs');
@@ -10,6 +10,7 @@ const { LocalService } = require('./local-service.cjs');
 const { AgentServer } = require('./agent-server.cjs');
 const { randomUUID } = require('node:crypto');
 
+const { mixAdvice }=require('./mix-advice.cjs');
 app.setName('Subwave');
 if (process.env.SUBWAVE_DESKTOP_DATA_DIR) app.setPath('userData', process.env.SUBWAVE_DESKTOP_DATA_DIR);
 const dataDir = app.getPath('userData');
@@ -124,6 +125,7 @@ function buildMenu() {
         playerCommand('open-files');
       } },
       { type: 'separator' },
+      { label: 'Stop all audio', accelerator: 'CommandOrControl+Shift+Space', enabled: !!local, click: () => playerCommand('stop-all') },
       { label: 'Play / Stop', accelerator: 'CommandOrControl+Space', enabled: !!local, click: () => playerCommand('toggle-playback') },
       { label: 'Next track', accelerator: 'CommandOrControl+Right', enabled: !!local, click: () => playerCommand('next') },
       { label: 'Mute / Unmute', accelerator: 'CommandOrControl+M', enabled: !!local, click: () => playerCommand('toggle-mute') },
@@ -154,6 +156,25 @@ function buildMenu() {
   ]));
 }
 function registerIpc() {
+  ipcMain.handle('studio:advice',(event,request,titles)=>{
+    if(!trusted(event)||!local)throw new Error('Unavailable');
+    return mixAdvice(request,titles);
+  });
+  // Keep the project in the desktop profile. Loopback ports can change on restart.
+  const projectFile = join(dataDir,'studio-project.json');
+  ipcMain.on('studio:project', (event, value) => {
+    if (!trusted(event) || !local) {event.returnValue=false;return;}
+    try {
+      if (value === undefined) {
+        event.returnValue = existsSync(projectFile) ? readFileSync(projectFile,'utf8') : '';
+      } else if (typeof value === 'string' && value.length <= 1024*1024 && JSON.parse(value)?.version === 1) {
+        const temp = projectFile + '.' + randomUUID();
+        writeFileSync(temp, value, {mode:0o600,flag:'wx'});
+        renameSync(temp, projectFile);
+        event.returnValue = true;
+      } else event.returnValue=false;
+    } catch { event.returnValue=false;log('studio-project-error','Could not read or save draft'); }
+  });
   ipcMain.on('player:agent-ready', event => { if (trusted(event)) agentReady = true; });
   ipcMain.handle('player:agent-reply', (event, value) => {
     if (!trusted(event) || !value || typeof value.id !== 'string') throw new Error('Unavailable');

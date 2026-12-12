@@ -21,6 +21,8 @@ export interface DesktopSurfaceContext {
   selectSource: (id: string, start?: boolean) => Promise<void>;
   saveRadioPreset: (station: DesktopInternetStationInput, start?: boolean) => Promise<{ station: DesktopInternetStation }>;
   playTrack: (id: string) => Promise<void>;
+  mixTracks: (ids: string[], name: string) => void;
+  mixPlaylist: (id:string) => void;
   sampleDownload: (job: YoutubeJob) => void;
   playDownload: (id: string) => Promise<void>;
 }

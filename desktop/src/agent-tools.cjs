@@ -13,7 +13,7 @@ const object = shape => z.strictObject(shape);
 // Discovery describes behavior, rather than guessing capabilities from a
 // name. A saved live source can reach a broadcaster through play_station.
 const openWorldTools = new Set(['search_youtube', 'download_youtube', 'retry_download', 'search_radio', 'play_station']);
-const destructiveTools = new Set(['update_playlist', 'remove_radio_preset']);
+const destructiveTools = new Set(['update_playlist', 'remove_radio_preset','mix_open','mix_edit']);
 const tools = [];
 function define(name, description, shape, readOnly, run) {
   tools.push({ name: `subwave_${name}`, description, input: object(shape), readOnly, run });
@@ -24,7 +24,7 @@ function publicJob(job) {
   return { id, videoId, video, state, progress, createdAt, updatedAt, error, suggestedStationId,
     copies: job.copies.map(({ stationId, genre }) => ({ stationId, genre })) };
 }
-define('status', 'Read the actual desktop playback state, selected collection and local library counts. Subwave must be open.', {}, true, async c => {
+define('status', 'Read receiver playback and playback.studio for instruments, deck states, current mix revision and export progress, selected collection and local library counts. Subwave must be open.', {}, true, async c => {
   const [library, playback, now] = await Promise.all([c.api('GET', '/local/library'), c.player('status', {}), c.api('GET', '/now-playing')]);
   return { playback, selected: library.selected, trackCount: library.allTracks.length,
     stationCount: library.stations.length, internetStationCount: library.internetStations?.length || 0, playlistCount: library.playlists.filter(p => !p.deletedAt).length,
@@ -92,7 +92,13 @@ define('play_station', 'Select and play a genre station, ordered playlist or sav
   });
 define('play_download', 'Play a completed retained MP3 in the native window. If not yet in a genre, add it to Local files first.', { jobId }, false,
   (c, a) => c.player('play-download', a));
-define('stop', 'Stop actual native playback, including an earlier pending track selection.', {}, false, c => c.player('stop', {}));
+define('mix_open','Load a saved playlist of 2 to 16 available library songs in Studio and analyze transitions. Replaces the current set. Use subwave_status to check readiness.',{playlistId},false,(c,a)=>c.player('mix-open',a));
+const revision=z.string().uuid();
+const transition=z.number().int().min(1).max(15);
+define('mix_edit','Set the length or lock of one transition in the open Studio mix. Read the current revision again before further edits.',{revision,transition,style:z.enum(['short','smooth','long','fade']).optional(),locked:z.boolean().optional()},false,(c,a)=>c.player('mix-edit',a));
+define('mix_preview','Audition one numbered transition in the open mix. Stops other playback before previewing.',{revision,transition},false,(c,a)=>c.player('mix-preview',a));
+define('mix_render','Render the approved Studio plan to a new MP3 and CUE in the local Mixes folder. Poll status for verified completion. Never replaces an export.',{revision},false,(c,a)=>c.player('mix-render',a));
+define('stop', 'Stop all audio including receiver, Studio, both decks and previews. Cancel pending playback and mix jobs.', {}, false, c => c.player('stop', {}));
 define('next', 'Advance the current collection. If stopped, remain stopped.', {}, false, async c => {const v=await c.api('GET','/local/library');if(v.internetStations?.some(row=>row.id===v.selected))throw new Error('Live radio cannot skip songs. Tune another saved station.');return c.player('next', {});});
 define('set_volume', 'Set the native player volume from 0 to 100. Zero silences playback. This is not the system output volume.',
   { volume: z.number().min(0).max(100) }, false, (c, a) => c.player('set-volume', a));
