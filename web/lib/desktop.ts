@@ -5,6 +5,9 @@ export type DesktopCommand = 'stop-all' | 'open-files' | 'new-playlist' | 'toggl
 export type DesktopAgentAction = 'mix-open' | 'mix-edit' | 'mix-preview' | 'mix-render' | 'status' | 'play-track' | 'play-source' | 'play-download' | 'stop' | 'next' | 'set-volume';
 export interface DesktopImportProgress { completed: number; total: number; name: string }
 export interface DesktopPlayer {
+  fm1Engine(): Promise<{ wasm: Uint8Array; bank: Uint8Array }>;
+  fm1Load(id: string): Promise<{ image: Uint8Array; sectors: Uint8Array | null }>;
+  fm1Save(id: string, bytes: Uint8Array): Promise<void>;
   mixAdvice?(request:string,titles:string[]):Promise<unknown>;
   studioProject?(value?:string): string | boolean;
   connectMidi?(): Promise<boolean>;

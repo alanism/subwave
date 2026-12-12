@@ -1,10 +1,17 @@
+import * as fm1 from './instruments/fm1';
 import * as synth from './instruments/synth';
 import * as keys from './instruments/keys';
 import * as pads from './instruments/pads';
 import * as dj from './instruments/dj';
 import { createMidi, type Message, type Route } from './midi';
 
-export const modes = { synth: 'Synth', keys: 'MIDI Keys', pads: 'MIDI Pads', dj: 'DJ' };
+export const modes = {
+  synth: 'Synth',
+  fm1: 'FM-1',
+  keys: 'MIDI Keys',
+  pads: 'MIDI Pads',
+  dj: 'DJ',
+};
 export type Mode = keyof typeof modes;
 export type Section = 'guide' | 'midi';
 export type Snapshot = Partial<Record<Mode, unknown>>;
@@ -19,17 +26,19 @@ type Device = {
   load?(deck: number, id: string, duration: number, title: string): void;
   edit?(deck: number): void;
 };
-const devices = { synth, keys, pads, dj };
+const devices = { synth, fm1, keys, pads, dj };
 const sizes = {
   synth: [1298, 464],
+  fm1: [1308, 615],
   keys: [1098, 607],
   pads: [1138, 834],
   dj: [1120, 614],
 } as const;
 
-// Only static, bundled markup enters the shadow roots. The four studies reuse
+// Only static, bundled markup enters the shadow roots. The instruments reuse
 // IDs and global selectors. A root per instrument keeps them out of the player.
 const displays = {
+  fm1: '<span id="live-status" role="status"></span><span>FM-1 · 44.1 kHz · STEREO</span>',
   synth: '<span id="live-status" role="status"></span><span id="tape-readout"></span>',
   keys: '<span id="live-status" role="status"></span><span>25 KEYS · 16 PADS</span>',
   pads: '<span id="live-status" role="status">Sound off · Press Sound to play</span><span id="sequence-status"></span>',
@@ -39,6 +48,9 @@ const mountRules = `
 :host {display:block; min-width:0; background:none; color-scheme:normal; overflow:visible; font-family:"IBM Plex Sans",Arial,sans-serif}
 .stage {width:max-content;margin:auto;zoom:var(--scale);filter:drop-shadow(0 12px 12px #14181e20)}
 .stage > :is(.instrument,.chassis,.controller) {width:var(--width); box-shadow:inset 0 2px 2px var(--highlight,#ffffff66),inset 0 -2px 2px var(--edge),0 2px 3px #0003;outline:1px solid #0002}
+:host([data-mode=fm1]) .stage > .instrument {box-shadow:none;outline:none}
+:host([data-mode=fm1]) .stage {filter:none}
+:host([data-mode=fm1]) #fm-panel {filter:drop-shadow(0 11px 11px #1117)}
 .stage:focus {outline:none}
 .readout {position:sticky;left:0;margin:clamp(14px,1.5vw,24px) auto 0; padding:0 4px; width:min(100%,var(--span));display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;color:var(--studio-ink);font:400 clamp(12px,1vw,16px)/1.45 "IBM Plex Mono",monospace;letter-spacing:.02em;overflow-wrap:anywhere}
 .readout #live-status {color:var(--studio-ink)}
@@ -138,7 +150,7 @@ export function createSession(
             (syncInfo?.offsetHeight ? syncInfo.offsetHeight + 10 : 0)
           : 96;
       const scale = Math.max(
-        narrow ? 0.84 : editor?.offsetHeight ? 0.35 : 0.5,
+        mode === 'fm1' ? 0.535 : narrow ? 0.84 : editor?.offsetHeight ? 0.35 : 0.5,
         Math.min(1.18, available / width, (space.clientHeight - reserve) / height),
       );
       element.style.setProperty('--width', width + 'px');

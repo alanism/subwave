@@ -16,6 +16,12 @@ import type { Song, SetList } from './mix';
 import styles from './Studio.module.css';
 
 const guides = {
+  fm1: [
+    'Press Power on. Play the 27 keys by touch or pointer, or type A W S E D F T G Y H U J K for a chromatic octave. Z and X shift octave. Space presses Play, Shift+Space presses the hardware Record key. Drag or scroll a knob, or use the arrows for SELECT and PRESETS. Comma and period turn ALGORITHM.',
+    'Stock FM includes four 32-voice banks. Choose a preset or turn PRESETS. Open DX7 bank replaces bank A in the emulator. Factory A restores its original 32 voices. No firmware or bank data goes to hardware.',
+    'Scintilla, FM-1 SID and Dock use a one-time download from GitHub and then work offline. Use their panel controls to save settings. Hold HOME in Dock to choose another module.',
+    'Record under Stereo take captures up to one minute from FM-1 alone. Stop take, then Save WAV before leaving Studio or recording another take. You can import the WAV in Library to sample it on a DJ deck.',
+  ],
   synth: [
     'Press Sound above the octave display, then play the keys with a pointer or the letters printed on them. Z and X shift the octave. Drag the four knobs vertically to shape the sound.',
     'To capture a phrase, press Record, then Play. Perform your notes and press Stop. Press Play again to hear the take. Loop repeats it. A new take replaces the last one.',
@@ -36,6 +42,7 @@ const guides = {
   ],
 };
 const mappings = {
+  fm1: 'MIDI input plays the selected instrument. Notes, velocity, pitch bend and controller messages go to the virtual FM-1. MIDI output sends played notes only. Choose channel 2 for a stock FM-1.',
   synth:
     'Play notes from a keyboard and control tone with CC 74. Output sends played and recorded notes.',
   keys: 'Input accepts notes, pitch bend and CC 1 modulation. Output sends notes, pitch bend, modulation and encoder values on CC 20–27.',
@@ -447,11 +454,13 @@ export default function Studio({
               {guides[mode].map(line => (
                 <p key={line}>{line}</p>
               ))}
-              <p>
-                Use the arrow keys on a focused knob or fader. Double-click to reset it. Switching
-                modes stops the sound and keeps your work. Your local project saves automatically.
-                Reopen Studio to resume with sound off.
-              </p>
+              {mode !== 'fm1' && (
+                <p>
+                  Use the arrow keys on a focused knob or fader. Double-click to reset it. Switching
+                  modes stops the sound and keeps your work. Your local project saves automatically.
+                  Reopen Studio to resume with sound off.
+                </p>
+              )}
             </>
           ) : (
             <>

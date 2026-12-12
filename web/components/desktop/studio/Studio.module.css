@@ -406,6 +406,19 @@ footer.bar {
 .sources:has(.queue) {
   row-gap: 5px;
 }
+@media (min-width: 1151px) {
+  .modes {
+    gap: clamp(8px, 1.35vw, 26px);
+  }
+  .modes button {
+    padding: 0 0.44em;
+  }
+}
+@media (min-width: 761px) and (max-width: 880px) {
+  .modes button {
+    padding: 0 0.36em;
+  }
+}
 @media (max-width: 1150px) {
   .modes {
     gap: 8px;

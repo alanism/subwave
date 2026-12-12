@@ -1,6 +1,6 @@
 # Subwave owner’s manual
 
-**Linux desktop edition · version 1.7.0 · Original + Enochian**
+**Linux desktop edition · version 1.8.0 · Original + Enochian**
 
 Subwave plays music saved on your computer. It also searches YouTube, downloads MP3s and organizes them into separate genre radio stations. You can also listen to live internet radio. Your local station service starts with the app. You do not need an admin login or a separately configured server.
 
@@ -11,6 +11,7 @@ Subwave plays music saved on your computer. It also searches YouTube, downloads 
 - [Open and find local files](#open-and-find-local-files)
 - [Play music](#play-music)
 - [Play and mix in Studio](#play-and-mix-in-studio)
+- [Play the M-VAVE FM-1](#play-the-m-vave-fm-1)
 - [Create and manage playlists](#create-and-manage-playlists)
 - [Use genre radio stations](#use-genre-radio-stations)
 - [Tune live internet radio](#tune-live-internet-radio)
@@ -50,7 +51,7 @@ Original uses a top toolbar. Enochian puts the same actions on eight small front
 | --- | --- |
 | **SUB/WAVE LOCAL** | Return to the main player. |
 | **YouTube** | Search, download, assign a genre and save another MP3 copy. |
-| **Studio** | Play Synth, MIDI Keys or MIDI Pads. Mix on two decks or use Auto Mix to build a set. |
+| **Studio** | Play Synth, FM-1, MIDI Keys or MIDI Pads. Mix on two decks or use Auto Mix to build a set. |
 | **Radio / Internet radio** | Search live stations, save presets and tune broadcasts. |
 | **Genre stations** | Choose a listening collection or create another genre station. |
 | **Library & Playlists** | Import/search music and create or edit playlists. |
@@ -111,14 +112,32 @@ The center screen also contains the **same spectrum visualization as Original**,
 
 Open **Studio** in either skin or press **Ctrl+2**. The player keeps playing so you can jam along. **Stop player** silences the backing track. **Stop all** or **Ctrl+Shift+Space** stops the receiver, instruments, decks, samples and mix previews. It also cancels a pending render. Player volume and mute also apply to Studio audio. The regular player controls do not change external MIDI device volume.
 
-Choose a mode along the top. Use **Playing guide** for its shortcuts. The three instruments start with local sound off. Press **Sound** on the device to hear it. Drag knobs vertically or focus a knob and use the arrow keys. Double-click a knob to reset it. **Ivory** and **Obsidian** change the finish without disturbing your performance.
+Choose a mode along the top. Use **Playing guide** for its shortcuts. Press **Power on** for FM-1 or **Sound** for Synth, MIDI Keys and MIDI Pads. Drag knobs vertically. On Synth, Keys and Pads, you can also focus a knob and use the arrow keys or double-click to reset it. **Ivory** and **Obsidian** change the finish without disturbing your performance.
 
 | Mode | Try this |
 | --- | --- |
 | Synth | Hold A, D and G for a chord. Shape the tone with the green knob. Press **Record**, then **Play** to start a new take. Play notes, press **Stop**, then **Play** to hear the phrase. **Loop** repeats it. Recording stops after 60 seconds or 4,096 note events. |
+| FM-1 | Choose **Power on**, pick **005 · PIANO 2**, and play A, D and G together. **Record** captures a stereo performance. |
 | MIDI Keys | Press **Arp** and hold a chord pad. Adjust tempo, rate and swing. Use the pitch and modulation strips on the left. **All Off** releases latched notes. |
 | MIDI Pads | Press **Auto Set** and **Play** to hear a beat. Switch to **Sequence** to toggle individual steps. Try the three scenes. **Trigger** plays drums and **Piano** plays pitched notes. |
 | DJ | Pick a library track for each deck or start with the practice loops. Press Play on both decks, then move the crossfader. Drag a jog wheel horizontally to seek. Hold Shift on your keyboard while dragging to scan the full track. **Cue** stops and rewinds. Turn **Shift** on to store a position using one of the four numbered pads and off to recall it. |
+
+### Play the M-VAVE FM-1
+
+Choose **Studio → FM-1 → Power on**. A working FM-1 runs inside the desktop app. You can play without connecting hardware. Click or touch one of the 27 keys or play **A W S E D F T G Y H U J K** for a chromatic octave. **Z** and **X** shift down and up. Drag or scroll a knob to adjust it. Left and right turn SELECT, up and down turn PRESETS, and comma and period turn ALGORITHM.
+
+| Instrument | First thing to try |
+| --- | --- |
+| Stock FM · V15 | Choose any of 128 voices in banks A–D. This instrument is included for offline use. |
+| Scintilla · Synthex | Turn PRESETS to try the 80 patches. KNOB1–4 edit the current page. |
+| FM-1 SID · C64 | Start with the 12 playable SID sounds. Press HOME to switch to the tune player or return to the synth. |
+| Dock · Multi-synth | Press **Modules** and wait for the list. Use left and right arrows to select Sine, CS-1, Scintilla or OberVave, then press **Load**. |
+
+Selecting a community instrument downloads its firmware from GitHub on first use. It stays on this computer for offline use. If a download fails, choose **Stock FM**. The instrument runs in software and never updates an attached device.
+
+**Import a DX7 bank.** In Stock FM, **Open DX7 bank** replaces voices 001–032 in the virtual instrument. Use a 32-voice Yamaha bulk dump (.syx) or 4,096-byte VMEM bank. **Factory A** replaces those voices with their originals. Both actions keep banks B–D intact. Keep a copy of your own bank before replacing it. Studio remembers the instrument, stock preset and master level. The device’s own saved settings are stored separately for each firmware version.
+
+**Capture a take.** Under **Stereo take**, choose **Record**, play and choose **Stop take → Save WAV**. The file contains just the FM-1 at 44.1 kHz, 16-bit stereo, before the player’s volume and mute. The panel’s REC key controls the firmware’s own sequencer. Recording stops at 60 seconds. Save before closing Studio or starting a new take. Use **Open files** to bring the WAV into the library and sample it in DJ.
 
 ### Build a mix from a playlist
 
@@ -152,11 +171,12 @@ The speed range is ±35%. Deck songs use pitch correction when you change tempo.
 | Mode | Input mapping | Output mapping |
 | --- | --- | --- |
 | Synth | Notes and CC 74 tone | Notes including tape playback |
+| FM-1 | Notes with velocity, controllers and pitch bend. Subwave routes these to the virtual instrument’s default channel. | Played notes only. Select channel 2 for a stock external FM-1. |
 | MIDI Keys | Notes, pitch bend and CC 1 modulation | Notes, bend, modulation and CC 20–27 encoders |
 | MIDI Pads | Notes 36–51 and CC 7 volume | Notes, bend, CC 7 level, CC 74 tone and CC 72 decay |
 | DJ | Notes 36/37 play and cue deck 1, 38/39 play and cue deck 2. Notes 40–43 and 44–47 trigger the two lower pad banks. CC 20 controls the crossfader. CC 21/22 control channel levels. | Input only |
 
-Switching modes stops Studio playback and releases held notes. Studio automatically saves one working project on this computer. Reopen it to recover the last mode, synth note events, key settings, pad scenes, deck tracks and positions, hot cues, pad assignments and mix draft. Check for **Saved** before quitting. Playback stays paused and MIDI ports require reconnecting. A new set replaces the current draft. Use **Save loop WAV** or export a mix to keep a separate audio file.
+Switching modes stops Studio playback and releases held notes. Studio automatically saves one working project on this computer. Reopen it to recover the last mode, synth note events, FM-1 instrument and stock preset, key settings, pad scenes, deck tracks and positions, hot cues, pad assignments and mix draft. Check for **Saved** before quitting. Playback stays paused and MIDI ports require reconnecting. A new set replaces the current draft. Use **Save loop WAV** or export a mix to keep a separate audio file.
 
 ## Create and manage playlists
 

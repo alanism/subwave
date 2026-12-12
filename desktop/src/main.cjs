@@ -156,6 +156,13 @@ function buildMenu() {
   ]));
 }
 function registerIpc() {
+  const fm1 = require('./fm1.cjs').createInstrument(dataDir);
+  for (const action of ['engine', 'load', 'save']) {
+    ipcMain.handle('studio:fm1-' + action, (event, ...args) => {
+      if (!trusted(event) || !local) throw new Error('FM-1 unavailable.');
+      return fm1[action](...args);
+    });
+  }
   ipcMain.handle('studio:advice',(event,request,titles)=>{
     if(!trusted(event)||!local)throw new Error('Unavailable');
     return mixAdvice(request,titles);
@@ -262,7 +269,7 @@ async function boot() {
   if (process.env.SUBWAVE_DESKTOP_DATA_DIR) player.on('page-title-updated', event => { event.preventDefault(); player.setTitle('Subwave — Test library'); });
   player.webContents.session.on('will-download', (_event, item) => {
     const wav = /\.wav$/i.test(item.getFilename());
-    item.setSaveDialogOptions({ title: wav ? 'Save loop as WAV' : 'Save MP3', defaultPath: join(app.getPath('music'), item.getFilename()), filters: [{ name: wav ? 'WAV audio' : 'MP3 audio', extensions: [wav ? 'wav' : 'mp3'] }] });
+    item.setSaveDialogOptions({ title: wav ? 'Save audio as WAV' : 'Save MP3', defaultPath: join(app.getPath('music'), item.getFilename()), filters: [{ name: wav ? 'WAV audio' : 'MP3 audio', extensions: [wav ? 'wav' : 'mp3'] }] });
   });
   player.on('close', () => {
     if (!player.isMaximized() && !player.isFullScreen()) void config.save({ bounds: { width: player.getBounds().width, height: player.getBounds().height } }).catch(error => log('preferences-error', error.message));

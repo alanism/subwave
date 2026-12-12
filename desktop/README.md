@@ -12,7 +12,7 @@ The **Skin** menu switches between **Original** and **Enochian**. Appearance ins
 
 The **Player** menu opens **Studio**, **Library**, **Genre stations**, **YouTube downloads**, **Internet radio** and **Settings** inside the player. Opening or closing a panel keeps playback running. Closing the last window quits the app and stops its local services.
 
-Desktop 1.7.0 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 29 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets, native playback and the mix workflow. See [agent setup and examples](../docs/agents.md).
+Desktop 1.8.0 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 29 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets, native playback and the mix workflow. See [agent setup and examples](../docs/agents.md).
 
 ## Add and play music
 
@@ -68,6 +68,10 @@ Playlists, saved radio presets, the selected collection, download records, prefe
 | Quit | Ctrl+Q |
 
 The existing transport shortcuts and Media Session controls remain available. Launch flags `--studio`, `--library`, `--stations`, `--youtube`, `--radio` and `--settings` open those panels directly.
+
+## FM-1 (1.8.0)
+
+[Studio → FM-1](../owners_manual.md#play-the-m-vave-fm-1) runs the bundled emulator and stock bank offline. Optional firmware downloads are restricted to pinned releases, verified on every load and cached under the desktop profile’s `fm1/` directory. Saved sectors are isolated by image digest. See [resource provenance and licenses](assets/fm1/README.md). The local gateway serves the AudioWorklet. The player’s CSP allows WebAssembly compilation for the emulator and its JIT. No additional MIDI permissions are required.
 
 ## Auto Mix and Studio projects (1.7.0)
 

@@ -38,7 +38,7 @@ function proxy(req, res, target, bundledInterface = false, local = null) {
     delete out['access-control-allow-credentials'];
     out['x-content-type-options'] = 'nosniff';
     out['referrer-policy'] = 'same-origin';
-    if (bundledInterface) out['content-security-policy'] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
+    if (bundledInterface) out['content-security-policy'] = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
     // Match the edge's deliberate audio/console exception; station-auth's
     // exact challenge semantics remain untouched.
     if (req.headers['x-subwave-console'] || req.headers['sec-fetch-dest'] === 'audio') delete out['www-authenticate'];
@@ -79,6 +79,12 @@ async function startGateway({ port, getStation, getLocal = () => null, apiOverri
       res.writeHead(403); return res.end('Local player access only');
     }
     const agentPath = req.url?.split('?')[0];
+    if (agentPath === '/studio/fm1-worklet.js' && req.method === 'GET' && getLocal()) {
+      res.writeHead(200, { 'Content-Type': 'text/javascript', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+      res.write(readFileSync(join(__dirname, '../assets/fm1/worklet.js')));
+      res.end(readFileSync(join(__dirname, '../assets/fm1/recorder.js')));
+      return;
+    }
     if (agent && ['/agent', '/agent/console.js', '/agent/console.css'].includes(agentPath) && req.method === 'GET') {
       const [file, type] = agentPath === '/agent' ? ['index.html', 'text/html'] : agentPath.endsWith('.js') ? ['console.js', 'text/javascript'] : ['console.css', 'text/css'];
       res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',

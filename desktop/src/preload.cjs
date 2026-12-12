@@ -4,6 +4,9 @@ const panels = ['youtube', 'library', 'stations', 'settings', 'radio', 'studio']
 
 // Narrow capabilities only: no arbitrary IPC, paths, commands or filesystem.
 contextBridge.exposeInMainWorld('desktopPlayer', {
+  fm1Engine: () => ipcRenderer.invoke('studio:fm1-engine'),
+  fm1Load: id => ipcRenderer.invoke('studio:fm1-load', id),
+  fm1Save: (id, bytes) => ipcRenderer.invoke('studio:fm1-save', id, bytes),
   mixAdvice: (request,titles)=>ipcRenderer.invoke('studio:advice',request,titles),
   studioProject: value => ipcRenderer.sendSync('studio:project', value),
   connectMidi: () => navigator.userActivation.isActive
