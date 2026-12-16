@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
-import { detectBeatGrid } from './beat-grid.js';
+import { beatHits, detectBeatGrid } from './beat-grid.js';
 
 const rate = 44100;
 const fade = Math.round(rate * 0.015);
@@ -16,6 +16,7 @@ async function decode(
   start: number,
   seconds: number,
   mono: boolean,
+  levels?: number[],
 ) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
@@ -38,12 +39,20 @@ async function decode(
         'mp3',
         '-i',
         '/proc/self/fd/3',
-        '-ss',
-        start.toFixed(8),
+        // Keep a separate stereo meter before the mono beat detector.
+        // Bound both outputs, even on malformed or unusually long files.
+        ...(levels
+          ? [
+              '-filter_complex',
+              `[0:a:0]atrim=start=${start}:duration=${seconds},asetpts=PTS-STARTPTS,asplit[a][meter];` +
+                '[meter]aformat=channel_layouts=stereo,ebur128=metadata=1,' +
+                "ametadata=print:key=lavfi.r128.M:file='pipe\\:4',anullsink",
+            ]
+          : ['-ss', start.toFixed(8)]),
         '-t',
         seconds.toFixed(8),
         '-map',
-        '0:a:0',
+        levels ? '[a]' : '0:a:0',
         '-vn',
         '-ac',
         mono ? '1' : '2',
@@ -53,11 +62,20 @@ async function decode(
         's16le',
         'pipe:1',
       ],
-      { detached: true, stdio: ['ignore', 'pipe', 'ignore', file.fd] },
+      { detached: true, stdio: ['ignore', 'pipe', 'ignore', file.fd, levels ? 'pipe' : 'ignore'] },
     );
     const data: Buffer[] = [];
     let length = 0;
     const abort = () => child.kill('SIGKILL');
+    let metadata = '';
+    if (levels) {
+      child.stdio[4]
+        ?.on('data', (chunk: Buffer) => {
+          metadata += chunk.toString('ascii');
+          if (metadata.length > 256 * 1024) abort();
+        })
+        .once('error', abort);
+    }
     const timeout = setTimeout(abort, 30000);
     res.once('close', abort);
     return await new Promise<Buffer>((resolve, reject) => {
@@ -75,7 +93,13 @@ async function decode(
         if (child.pid) engine.onExit(child.pid);
         if (code || code === null || length > maxBytes)
           reject(new Error('Could not read this section of audio.'));
-        else resolve(Buffer.concat(data, length));
+        else {
+          if (levels) {
+            for (const m of metadata.matchAll(/lavfi\.r128\.M=(-?[\d.]+)/g))
+              levels.push(Math.round(Number(m[1]) * 10) / 10);
+          }
+          resolve(Buffer.concat(data, length));
+        }
       });
     }).finally(() => {
       clearTimeout(timeout);
@@ -138,7 +162,13 @@ export function createStudioAudio(engine: Decoder) {
   // Hand a freed slot directly to the next request, keeping concurrency bounded.
   const waiting: Array<() => void> = [];
   let running = 0;
-  return async (path: string, action: string, query: URLSearchParams, res: ServerResponse) => {
+  return async (
+    path: string,
+    action: string,
+    query: URLSearchParams,
+    res: ServerResponse,
+    length?: number,
+  ) => {
     if (running < 4) running++;
     else {
       if (waiting.length >= 8) throw new Error('Audio processing is busy. Try again shortly.');
@@ -149,7 +179,10 @@ export function createStudioAudio(engine: Decoder) {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       if (action === 'beats' || action === 'analysis') {
-        let pcm = await decode(path, engine, res, 0, 96, true);
+        const measure = action === 'analysis' && length && length > 0 && length <= 86400;
+        const head: number[] = [];
+        const first = await decode(path, engine, res, 0, 96, true, measure ? head : undefined);
+        let pcm = first;
         let grid = detectBeatGrid(pcm);
         let later = false;
         if (!grid && pcm.length >= 96 * 16000 && !res.destroyed) {
@@ -168,7 +201,25 @@ export function createStudioAudio(engine: Decoder) {
         const gain = Math.max(0.45, Math.min(1.8, 0.13 / Math.max(0.01, rms)));
         if (res.destroyed) return;
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify(action === 'beats' ? grid : { grid, later, gain }));
+        if (action === 'beats') {
+          res.end(JSON.stringify(grid));
+          return;
+        }
+        let edges;
+        if (measure) {
+          const start = Math.max(0, Math.floor(length - 144));
+          const tail: number[] = [];
+          const end =
+            length <= 96 ? first : await decode(path, engine, res, start, 145, true, tail);
+          if (res.destroyed) return;
+          edges = {
+            head: head.slice(0, 480),
+            tail: length <= 96 ? head : tail,
+            start,
+            hits: [...new Set([...beatHits(first, 0, grid), ...beatHits(end, start, grid)])],
+          };
+        }
+        res.end(JSON.stringify({ grid, later, gain, edges }));
         return;
       }
       const start = Number(query.get('start')),

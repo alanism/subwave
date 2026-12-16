@@ -1,8 +1,10 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Headphones, Lock, Unlock, Download, RotateCcw, Play, CircleStop } from 'lucide-react';
 import {
   applyProposal,
+  checkRequest,
+  setSteady,
   clock,
   loadMix,
   parseRequest,
@@ -50,21 +52,24 @@ export function useMix(
   const task = useRef<AbortController | null>(null);
   const [seconds, elapsed] = useState(0);
   const signature = mix?.ids.join(',') || '';
-  const songs = (mix?.ids || [])
-    .map(id => library.find(row => row.id === id))
-    .filter((v): v is Song => !!v);
-  const missing = songs.length !== (mix?.ids.length || 0);
-  const known = songs.filter(s => !!analysis[s.id]).length;
-  const analyzed = songs.map(s => analysis[s.id]!);
-  let plan: ReturnType<typeof planMix> | undefined,
-    reason = '';
-  if (mix && !missing && songs.length === known) {
-    try {
-      plan = planMix(songs, analyzed, mix.joins);
-    } catch (e) {
-      reason = message(e);
+  const { songs, missing, known, analyzed, plan, reason } = useMemo(() => {
+    const songs = (mix?.ids || [])
+      .map(id => library.find(row => row.id === id))
+      .filter((v): v is Song => !!v);
+    const missing = songs.length !== (mix?.ids.length || 0);
+    const known = songs.filter(s => !!analysis[s.id]).length;
+    const analyzed = songs.map(s => analysis[s.id]!);
+    let plan: ReturnType<typeof planMix> | undefined,
+      reason = '';
+    if (mix && !missing && songs.length === known) {
+      try {
+        plan = planMix(songs, analyzed, mix.joins);
+      } catch (e) {
+        reason = message(e);
+      }
     }
-  }
+    return { songs, missing, known, analyzed, plan, reason };
+  }, [mix, library, analysis]);
   // Decode one grid at a time to leave room for the manual decks and sampler.
   const pendingId = missing ? '' : songs.find(song => !analysis[song.id])?.id || '';
   const { data: grid, error: analysisError, refetch } = useTrackAnalysis(pendingId);
@@ -111,6 +116,7 @@ export function useMix(
     if (items.some(s => !s)) throw new Error('Refresh Library to restore missing songs.');
     if (signature === next.ids.join(',')) loadPair(items as Song[]);
     commit(next);
+    setQuestion('');
   }
   function edit(index: number, style?: Style, locked?: boolean) {
     if (!mix) throw new Error('Open a mix first.');
@@ -183,6 +189,7 @@ export function useMix(
     try {
       let props: Proposal;
       if (model) {
+        checkRequest(question);
         setJob('Asking the local model');
         if (!window.desktopPlayer?.mixAdvice)
           throw new Error('Model connection unavailable. Use local commands.');
@@ -236,6 +243,9 @@ export function useMix(
     seconds,
     file,
     edit,
+    steady: (on: boolean, index?: number) => {
+      if (mix) commit(setSteady(mix, on, index));
+    },
     start,
     ask,
     question,
@@ -255,6 +265,38 @@ export function useMix(
   };
 }
 
+function signed(value: number) {
+  return (value >= 0.05 ? '+' : '') + (Math.abs(value) < 0.05 ? '0.0' : value.toFixed(1));
+}
+
+type Review = NonNullable<ReturnType<typeof planMix>['transitions'][number]['review']>;
+function reviewNote(r: Review) {
+  const level =
+    r.change === null
+      ? 'Level unknown'
+      : 'Est. ' +
+        (r.applied && r.original !== null ? signed(r.original) + ' → ' : '') +
+        signed(r.change) +
+        ' LU';
+  return [
+    r.weakExit && !r.applied && 'Weak outgoing beat',
+    r.weakEntry && 'Weak incoming beat',
+    r.offBar && !r.applied ? 'Starts on grid beat ' + (r.offBar + 1) : '',
+    r.applied && !r.reliable && 'Check beat alignment',
+    level,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+function adjustment(r: Review) {
+  return [
+    r.trim ? r.trim.toFixed(1) + 's earlier' : '',
+    r.introDb ? signed(r.introDb) + ' dB intro' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export function MixBoard({
   state: b,
   lists,
@@ -266,6 +308,19 @@ export function MixBoard({
 }) {
   const [error, fail] = useState('');
   const { mix, plan, job } = b;
+  const [filter, setFilter] = useState(false);
+  const transitions = plan?.transitions ?? [];
+  const flagged = transitions.filter(t => t.review?.flagged).length;
+  const filtered = filter && flagged > 0;
+  const adjustable = transitions.some(
+    (t, i) => t.review && !mix?.joins[i]?.locked && !t.review.applied && !!adjustment(t.review),
+  );
+  const totalTrim = transitions.reduce(
+    (sum, t, i) =>
+      sum + (t.review && !t.review.applied && !mix?.joins[i]?.locked ? t.review.trim : 0),
+    0,
+  );
+  const adjusted = transitions.some((t, i) => t.review?.applied && !mix?.joins[i]?.locked);
   const active = !!job || b.preview !== undefined;
   function act(fn: () => void) {
     try {
@@ -288,7 +343,11 @@ export function MixBoard({
           value=""
           onChange={e => {
             const list = lists[Number(e.target.value)];
-            if (list) act(() => b.open(list));
+            if (list)
+              act(() => {
+                setFilter(false);
+                b.open(list);
+              });
           }}
         >
           <option disabled value="">
@@ -354,21 +413,58 @@ export function MixBoard({
               <RotateCcw size={15} /> Undo
             </button>
           </form>
+          {b.info && (
+            <div role="status" className={css.message}>
+              {b.info}
+            </div>
+          )}
           {b.model && (
             <p>
               The configured model receives this prompt and song titles only. Review edits before
               exporting.
             </p>
           )}
+          {plan && (
+            <div className={css.review}>
+              <strong role="status">
+                {flagged ? flagged + ' to review' : 'No blends flagged'}
+              </strong>
+              <span>A positive LU change means a louder entry. Earlier cues shorten the set.</span>
+              {flagged > 0 && (
+                <button type="button" aria-pressed={filtered} onClick={() => setFilter(!filtered)}>
+                  {filtered ? 'Show all tracks' : 'Review flagged'}
+                </button>
+              )}
+              {(adjustable || adjusted) && (
+                <button
+                  type="button"
+                  disabled={!!job}
+                  onClick={() =>
+                    act(() => {
+                      setFilter(false);
+                      b.steady(adjustable);
+                    })
+                  }
+                >
+                  {adjustable
+                    ? 'Apply unlocked fixes' + (totalTrim ? ' · −' + clock(totalTrim) : '')
+                    : 'Restore unlocked blends'}
+                </button>
+              )}
+            </div>
+          )}
           <div className={css.list}>
             {b.songs.map((song, i) => {
               const t = plan?.transitions[i - 1],
                 join = mix.joins[i - 1],
-                data = b.analyzed[i];
+                data = b.analyzed[i],
+                r = t?.review;
+              if (filtered && !r?.flagged) return null;
               return (
                 <div key={song.id} className={css.row} data-active={i > 0 && b.preview === i - 1}>
                   <span>{String(i + 1).padStart(2, '0')}</span>
                   <div>
+                    {filtered && <small>From {b.songs[i - 1]?.title}</small>}
                     <h3 title={song.title}>{song.title}</h3>
                     <small>
                       {data
@@ -423,6 +519,35 @@ export function MixBoard({
                       </button>
                     </>
                   )}
+                  {r && (r.flagged || r.applied) && (
+                    <div className={css.note} data-flag={r.flagged}>
+                      <span>
+                        {reviewNote(r)}
+                        {r.applied && ' · Applied ' + adjustment(r)}
+                      </span>
+                      {adjustment(r) && (
+                        <button
+                          type="button"
+                          disabled={!!job || join?.locked}
+                          aria-label={
+                            (r.applied ? 'Restore' : 'Adjust') +
+                            ' transition ' +
+                            i +
+                            ' · ' +
+                            adjustment(r)
+                          }
+                          onClick={() =>
+                            act(() => {
+                              setFilter(false);
+                              b.steady(!r.applied, i - 1);
+                            })
+                          }
+                        >
+                          {r.applied ? 'Restore original' : 'Try · ' + adjustment(r)}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -433,17 +558,23 @@ export function MixBoard({
                 Stop {job ? 'processing' : 'preview'}
               </button>
             ) : (
-              <button type="button" disabled={!plan} onClick={() => act(() => b.start(0))}>
-                <Play size={15} /> First blend
+              <button
+                type="button"
+                disabled={!plan}
+                onClick={() =>
+                  act(() => b.start(filtered ? transitions.findIndex(t => t.review?.flagged) : 0))
+                }
+              >
+                <Play size={15} /> {filtered ? 'First flagged' : 'First blend'}
               </button>
             )}
             <span role="status">
               {job
                 ? job + ' · ' + b.seconds + 's'
-                : b.file
-                  ? 'Saved ' + b.file
-                  : b.preview !== undefined
-                    ? 'Previewing blend ' + (b.preview + 1)
+                : b.preview !== undefined
+                  ? 'Previewing blend ' + (b.preview + 1)
+                  : b.file
+                    ? 'Saved ' + b.file
                     : 'Use the headphones buttons to hear each blend.'}
             </span>
             {b.file ? (
@@ -457,15 +588,15 @@ export function MixBoard({
                 disabled={!plan || !!job}
                 onClick={() => act(() => b.start())}
               >
-                <Download size={17} /> Export MP3 + CUE
+                <Download size={17} /> Export plan · MP3 + CUE
               </button>
             )}
           </div>
         </>
       )}
-      {(error || b.problem || b.info) && (
+      {(error || b.problem) && (
         <div role="status" className={css.message}>
-          {error || b.problem || b.info}
+          {error || b.problem}
           {b.problem && <button onClick={b.retry}>Retry analysis</button>}
         </div>
       )}

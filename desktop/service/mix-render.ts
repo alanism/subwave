@@ -21,6 +21,7 @@ const segment = z.strictObject({
   seconds: z.number().min(1).max(7200),
   rate: z.number().min(0.9).max(1.1),
   gain: z.number().min(0.4).max(2),
+  introDb: z.number().min(-3).max(3).optional(),
   overlap: z.number().min(0).max(32),
 });
 const request = z.strictObject({
@@ -134,6 +135,12 @@ export function createMixRenderer(engine: Engine) {
           ',asetpts=PTS-STARTPTS,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo';
         if (t.rate !== 1) part += ',atempo=' + t.rate;
         part += ',volume=' + t.gain + ',apad=whole_len=' + frames + ',atrim=end_sample=' + frames;
+        // Hold through the overlap and the nine-second comparison window,
+        // then return to the track gain over 15 seconds in both render paths.
+        if (t.introDb) {
+          const until = t.overlap + 9;
+          part += `,volume='pow(10,(${t.introDb}/20)*clip((${until + 15}-t)/15,0,1))':eval=frame`;
+        }
         if (preview !== undefined) {
           const span = tracks[1]!.overlap + 5;
           part += i === 0 ? ',atrim=start=' + Math.max(0, t.seconds - span) : ',atrim=end=' + span;

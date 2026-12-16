@@ -98,6 +98,43 @@ const transition=z.number().int().min(1).max(15);
 define('mix_edit','Set the length or lock of one transition in the open Studio mix. Read the current revision again before further edits.',{revision,transition,style:z.enum(['short','smooth','long','fade']).optional(),locked:z.boolean().optional()},false,(c,a)=>c.player('mix-edit',a));
 define('mix_preview','Audition one numbered transition in the open mix. Stops other playback before previewing.',{revision,transition},false,(c,a)=>c.player('mix-preview',a));
 define('mix_render','Render the approved Studio plan to a new MP3 and CUE in the local Mixes folder. Poll status for verified completion. Never replaces an export.',{revision},false,(c,a)=>c.player('mix-render',a));
+const deck=z.number().int().min(1).max(2),seconds=z.number().min(0).max(7200);
+const bars=z.number().int().min(1).max(64);
+const value=z.number().min(0).max(1);
+const move=(op,params)=>object({op:z.literal(op),at:seconds.optional(),...params});
+const instrument=z.enum(['synth','fm1','keys','pads']);
+const liveMove=z.discriminatedUnion('op',[
+ move('instrument',{instrument,midi:z.number().int().min(0).max(127),velocity:z.number().int().min(1).max(127).default(90),duration:z.number().min(.035).max(8).default(.3)}),
+ move('level',{instrument,value}),
+ move('view',{instrument:z.enum(['decks','synth','fm1','keys','pads'])}),
+ ...['play','pause','jump','sync'].map(op=>move(op,{deck})),
+ ...['seek','cue'].map(op=>move(op,{deck,seconds})),
+ move('load',{deck,trackId,bpm:z.number().min(45).max(240).optional()}),move('speed',{deck,value:z.number().min(.5).max(2)}),
+ move('loop',{deck,beats:z.number().int().min(0).max(128)}),
+ move('fade',{deck,bars}),move('cross',{value}),
+ move('eq',{deck,band:z.enum(['low','mid','high']),value:z.number().min(-36).max(6)}),
+ move('filter',{deck,value}),move('echo',{deck,value}),
+ move('reverb',{deck,value}),
+ move('note',{midi:z.number().int().min(24).max(100),voice:z.enum(['fm','synth']).default('fm'),duration:z.number().min(.04).max(8).default(.4),velocity:value.default(.5)}),
+ move('sample',{trackId,seconds,duration:z.number().min(.04).max(16),value:value.default(.5)}),
+ move('pad',{sound:z.enum(['kick','hat','clap','keys'])})
+]);
+define('live_plan','Analyze the selected library songs and fit all to an exact set duration. Overrides replace estimated beat grids. Section and vocal labels are estimates.',{
+ tracks:z.array(object({trackId,title:string(80).optional(),artist:string(60).optional(),bpm:z.number().min(45).max(240).optional(),downbeat:z.number().min(0).max(60).optional()})).min(1).max(16),
+ duration:seconds.min(1),curve:z.enum(['rise','fall','steady','peak']).default('rise'),bars:bars.default(8),keepOrder:z.boolean().default(false)
+},false,(c,a)=>c.player('live-plan',a));
+define('live_start','Start a recorded native live set. Times are absolute seconds. First track starts at zero. Later entries automatically blend over bars. Monitor volume does not affect the recording.',{
+ name:string(80),duration:seconds.min(1),volume:value.default(.32),drums:z.boolean().default(true),fadeOut:z.number().min(.1).max(60).default(8),
+ tracks:z.array(object({trackId,title:string(80).optional(),artist:string(60).optional(),at:seconds,bpm:z.number().min(45).max(240),db:z.number().min(-36).max(6).default(-5),offset:seconds.default(0),bars:bars.default(8)})).min(1).max(16),
+ levels:object({synth:value.default(.32),fm1:value.default(.18),keys:value.default(.32),pads:value.default(.35)}).default({synth:.32,fm1:.18,keys:.32,pads:.35}),
+ moves:z.array(liveMove).max(2048).default([])
+},false,(c,a)=>c.player('live-start',a));
+define('live_move','Perform or schedule deck, crossfader, three-band EQ, echo, filter and instrument moves. Decks 1 and 2. Times in set seconds. Loop 0 releases. Omit at for immediate moves or use quantize for the next beat or bar. Load by track ID. Supply bpm for a new local song. Sample prepared tracks by offset and duration. Notes use MIDI pitch.',{action:liveMove,quantize:z.enum(['beat','bar']).optional()},false,(c,a)=>c.player('live-move',{action:{...a.action,quantize:a.quantize}}));
+define('live_status','Read Live Studio transport, deck controls, recorder and exports.',{},true,c=>c.player('live-status',{}));
+define('live_clip','Export 60 seconds from the actual Live Studio recording, defaulting to the last minute.',{start:seconds.optional()},false,(c,a)=>c.player('live-clip',a));
+define('live_mark','Mark a highlight in the recording journal.',{label:string(100)},false,(c,a)=>c.player('live-move',{action:{op:'mark',label:a.label}}));
+define('live_stop','Finish the live set and finalize its audio, events and video.',{},false,c=>c.player('live-stop',{}));
+
 define('stop', 'Stop all audio including receiver, Studio, both decks and previews. Cancel pending playback and mix jobs.', {}, false, c => c.player('stop', {}));
 define('next', 'Advance the current collection. If stopped, remain stopped.', {}, false, async c => {const v=await c.api('GET','/local/library');if(v.internetStations?.some(row=>row.id===v.selected))throw new Error('Live radio cannot skip songs. Tune another saved station.');return c.player('next', {});});
 define('set_volume', 'Set the native player volume from 0 to 100. Zero silences playback. This is not the system output volume.',

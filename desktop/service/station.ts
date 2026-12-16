@@ -197,7 +197,7 @@ export async function startLocalStation(options: Options) {
           if (!download && !library.track(id)) { json(res, { error: 'Track unavailable' }, 404); return; }
           const file = download ? (await youtube.file(id.slice(3))).path : await serialize(() => library.path(id));
           if (deck[2] === 'audio') await streamDeck(file, req.headers.range, res);
-          else await studioAudio(file, deck[2]!, url.searchParams, res);
+          else await studioAudio(file, deck[2]!, url.searchParams, res, library.track(id)?.duration);
           return;
         }
         const download = /^\/youtube\/downloads\/([a-f0-9-]{36})\/file$/.exec(route);

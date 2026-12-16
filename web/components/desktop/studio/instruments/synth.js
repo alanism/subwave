@@ -498,9 +498,9 @@ export function mount(dom, host) {
       if (!e.repeat) shiftOctave(key === 'z' ? -1 : 1);
     }
   });
-  listen(window, 'blur', allOff);
+  if (!host.context) listen(window, 'blur', allOff);
   listen(document, 'visibilitychange', () => {
-    if (document.hidden) allOff();
+    if (!host.context && document.hidden) allOff();
   });
   listen(window, 'pagehide', allOff);
   $('panic').addEventListener('click', allOff);
@@ -702,7 +702,7 @@ export function mount(dom, host) {
         if (!this.ctx) {
           const Constructor = window.AudioContext || window.webkitAudioContext;
           if (!Constructor) throw new Error('Web Audio is not supported');
-          this.ctx = new Constructor();
+          this.ctx = host.context ?? new Constructor();
           this.master = this.ctx.createGain();
           const limiter = this.ctx.createDynamicsCompressor();
           limiter.threshold.value = -6;
@@ -945,9 +945,9 @@ export function mount(dom, host) {
         }
       });
   });
-  for (const type of ['blur', 'pagehide']) listen(window, type, stopTape);
+  for (const type of host.context ? ['pagehide'] : ['blur', 'pagehide']) listen(window, type, stopTape);
   listen(document, 'visibilitychange', () => {
-    if (document.hidden) stopTape();
+    if (!host.context && document.hidden) stopTape();
   });
   renderNotes();
   renderTape();
@@ -1081,7 +1081,7 @@ export function mount(dom, host) {
     dispose() {
       silence();
       observer.disconnect();
-      void audioEngine.ctx?.close();
+      if (!host.context) void audioEngine.ctx?.close();
     },
     message(kind, n, v) {
       const source = 'midi:' + n;

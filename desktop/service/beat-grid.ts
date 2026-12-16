@@ -103,3 +103,17 @@ export function detectBeatGrid(pcm: Buffer) {
   const offset = ((phase % period) + period) % period;
   return { bpm: tempo, offset: offset > period - 1 ? 0 : +(offset / fps).toFixed(4) };
 }
+
+// Use the same onset detector as the tempo fit, but count distinct hits at
+// the actual source beats. A good grid near the intro can run into speech.
+export function beatHits(pcm: Buffer, start: number, grid: { bpm: number; offset: number } | null) {
+  if (!grid) return [];
+  const period = 60 / grid.bpm;
+  const hits = new Set<number>();
+  for (const { t } of attacks(pcm)) {
+    const seconds = start + t / fps - grid.offset;
+    const beat = Math.round(seconds / period);
+    if (Math.abs(seconds - beat * period) <= 0.035) hits.add(beat);
+  }
+  return [...hits];
+}

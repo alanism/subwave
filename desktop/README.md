@@ -12,7 +12,7 @@ The **Skin** menu switches between **Original** and **Enochian**. Appearance ins
 
 The **Player** menu opens **Studio**, **Library**, **Genre stations**, **YouTube downloads**, **Internet radio** and **Settings** inside the player. Opening or closing a panel keeps playback running. Closing the last window quits the app and stops its local services.
 
-Desktop 1.8.1 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 29 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets, native playback and the mix workflow. See [agent setup and examples](../docs/agents.md).
+Desktop 1.10.0 includes **Help → Agent controls (Aya / Hermes)** and a bundled `subwave-agent` helper. The local browser page, JSON commands and stdio MCP share 36 tools for music search, downloads, genre/playlist changes, live-radio discovery/presets, native playback and the mix workflow. See [agent setup and examples](../docs/agents.md).
 
 ## Add and play music
 
@@ -73,9 +73,34 @@ The existing transport shortcuts and Media Session controls remain available. La
 
 [Studio → FM-1](../owners_manual.md#play-the-m-vave-fm-1) runs the bundled emulator and stock bank offline. Optional firmware downloads are restricted to pinned releases, verified on every load and cached under the desktop profile’s `fm1/` directory. Saved sectors are isolated by image digest. See [resource provenance and licenses](assets/fm1/README.md). The local gateway serves the AudioWorklet. The player’s CSP allows WebAssembly compilation for the emulator and its JIT. No additional MIDI permissions are required.
 
-## Auto Mix and Studio projects (1.7.0)
+## Live Studio
+
+Open **Player → Live Studio** with **Ctrl+Shift+L**. Click **Prepare a set**, choose library recordings, enter the start times and BPM, and set a duration. The first track starts at zero. Each subsequent start is the beginning of an overlap. Choose the number of four-beat bars to blend. Leave enough material on both decks to cover each overlap. Speed adjustments affect pitch. For automatic timing choose an energy curve and **Analyze & plan**. Subwave measures each local recording, orders the songs and looks for phrase boundaries that fit the duration. Inspect the estimated key, beat confidence and flagged transitions. If the first strong beat falls in the wrong place, edit BPM and downbeat in seconds and analyze again. Editing either pins both values. The section labels and vocal overlap scores are estimates from the stereo mix. Listen to the joins before performing.
+
+**Add instrument accents** uses the analyzed pitches and beat grid for a backing part. Reanalyze after changing the set or uncheck this option for manual timing. During playback click the Synth, FM-1, MIDI Keys or MIDI Pads meter to open its panel. Click **Back to decks** or press Escape to return. All four instruments stay connected when switching panels. The two decks, sampler, effects and instrument buses feed one stereo master.
+
+**Start recording** runs playback and capture together. The session has its own native window and audio process. Browse the receiver, change Studio panels or minimize the window while it plays. Closing the live window hides it during a set. Open it again with the shortcut. Quitting Subwave ends the set and waits for export. Avoid playing unrelated receiver audio through the same speakers. The recording contains only the Live Studio master and stage.
+
+| Action | Control |
+| --- | --- |
+| Move the mix between decks | Drag the crossfader |
+| Adjust EQ, echo, filter or reverb | Drag vertically over the knob |
+| Trigger kick, hat, clap or keys | Pads or keys 1–4 |
+| Mark a moment | M |
+| Export the last complete minute | S |
+| Finish the recording | Escape or Stop & save |
+
+The app stores each take in a new folder under `Music/Subwave/Performances`. It captures the live stage at 1280 × 720, 25 fps. The recorder groups 1,764 stereo samples at 44.1 kHz with each displayed frame. The journal stores the actual sample positions and deck states. Monitor volume is independent of the master. Keep the app open while the final MP4 is encoded. The recording folder also contains a 24-bit WAV, MP3, plan, journal and frame index. Raw MJPEG and floating-point audio remain available for clip export and recovery. Allow about 240 MB of free space per minute. Live Studio uses the Linux PulseAudio client `pacat` (including PipeWire's PulseAudio compatibility service) and FFmpeg with libx264 and AAC.
+
+Recordings show the deck stage and any instrument panel opened inside Live Studio. The separate practice window, microphone and unrelated desktop audio stay outside the recording.
+
+## Auto Mix and Studio projects (1.8.2)
 
 Choose **Mix this playlist** on a library playlist or review a public playlist link under YouTube. The [Studio guide](../owners_manual.md#build-a-mix-from-a-playlist) covers transition previews, locks, manual takeover and export. Studio saves one draft as `studio-project.json` in the desktop profile. Keep the source files available. Playback and MIDI connections stay off when the project reopens.
+
+**Review flagged** shows the transitions worth hearing first. Auto Mix compares nine seconds on either side of each overlap, checks for attacks on both beat grids and counts groups of four from the grid origin. The estimated change in loudness units (LU) is positive when the incoming track is louder. A grid can start on a pickup. Listen to confirm the actual musical downbeat.
+
+**Try** applies the indicated earlier cue or intro gain to a single blend. **Apply unlocked fixes** changes all eligible blends. Check the new total, preview with the headphones, then use **Restore**, **Undo** or the lock as needed. A cue can skip up to 90 seconds of an outro. Intro adjustments stay within ±3 dB, hold for nine seconds past the overlap and ease back over 15 seconds. **Export plan** uses these same settings. Live deck moves require separate capture.
 
 **Ask Subwave** uses a small offline command parser by default. For other wording, start a dedicated local inference server with an OpenAI-compatible chat completions endpoint. Launch Subwave with `SUBWAVE_MIX_MODEL` set to the server’s model ID and optionally `SUBWAVE_MIX_PORT` (default 11434) and `SUBWAVE_MIX_KEY`. Choose **AI connection** in Auto Mix. The desktop process sends the request and ordered titles to `127.0.0.1`. The response is restricted to transition style, transition number, closing track number and rising tempo. It can only revise the draft. For control through Hermes, use the [MCP mix tools](../docs/agents.md#studio-and-auto-mix).
 

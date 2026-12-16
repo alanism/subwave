@@ -23,9 +23,20 @@ async function main() {
   } else if (command === 'tools') console.log(JSON.stringify({ tools: listTools() }));
   else if (command === 'info') {
     const value = await connection(); console.log(JSON.stringify({ browserUrl: `${value.origin}/agent`, transport: 'stdio', command: 'subwave-agent --mcp' }));
-  } else if (command === 'call' && name) console.log(JSON.stringify(await call(name, input ? JSON.parse(input) : {})));
+  } else if (command === 'call' && name) {
+    // A full set can exceed the system limit for a single command-line argument.
+    let json = input;
+    if (input === '-') {
+      json = '';
+      for await (const chunk of process.stdin.setEncoding('utf8')) {
+        json += chunk;
+        if (json.length > 1048576) throw new Error('Input exceeds 1 MiB');
+      }
+    }
+    console.log(JSON.stringify(await call(name, json === undefined ? {} : JSON.parse(json))));
+  }
   else {
-    console.error('Usage: subwave-agent tools | info | call TOOL \'JSON\' | --mcp');
+    console.error('Usage: subwave-agent tools | info | call TOOL \'JSON\' | call TOOL - < plan.json | --mcp');
     if (command !== '--help') process.exitCode = 1;
   }
 }

@@ -24,9 +24,18 @@ const panels = new Set(['youtube', 'library', 'stations', 'settings', 'radio', '
 const panelFromArgs = args => args.includes('--studio') ? 'studio' : args.includes('--radio') ? 'radio' : args.includes('--settings') ? 'settings' : args.includes('--youtube') ? 'youtube' : args.includes('--library') ? 'library' : args.includes('--stations') ? 'stations' : null;
 let currentPanel = panelFromArgs(process.argv);
 let player, runtime, gateway, local, agent, musicDir, openingFiles, quitting = false, shutdownStarted = false;
+let live;
 let agentReady = false;
 const agentRequests = new Map();
 async function invokeAgentPlayer(action, args) {
+  if (action === 'live-plan') return live.analyze(args);
+  if (action === 'live-status') return live.status();
+  if (action === 'live-start') return live.start(args);
+  if (action === 'live-stop') return live.stop();
+  if (action === 'live-move') return live.move(args.action);
+  if (action === 'live-clip') return live.save(args.start);
+  if (action === 'stop') live?.stop();
+  if (action === 'set-volume' && live?.state.phase === 'live') await live.monitorVolume(args.volume/100);
   const deadline = Date.now() + 10_000;
   while (!agentReady && Date.now() < deadline && !shutdownStarted) await new Promise(resolve => setTimeout(resolve, 50));
   if (!agentReady || !player || player.isDestroyed() || shutdownStarted) throw new Error('The player is not ready. Open Subwave and retry.');
@@ -92,6 +101,11 @@ function showPanel(panel = null) {
   currentPanel = panel; showPlayer(); player?.webContents.send('player:panel', panel);
 }
 function playerCommand(command) {
+  if(command==='stop-all')live?.stop();
+  if(command==='toggle-mute' && live?.state.phase==='live'){
+    void live.monitorVolume().catch(e=>log('monitor',e.message));
+    return;
+  }
   showPlayer(); player?.webContents.send('player:command', command);
 }
 function selectSkin(skin) {
@@ -135,6 +149,7 @@ function buildMenu() {
       { label: 'New playlist…', accelerator: 'CommandOrControl+N', enabled: !!local, click: () => playerCommand('new-playlist') },
       { label: 'Internet radio', accelerator: 'CommandOrControl+I', click: () => showPanel('radio') },
       { label: 'Genre stations', accelerator: 'CommandOrControl+G', click: () => showPanel('stations') },
+      { label: 'Live Studio', enabled: !!live, accelerator: 'CommandOrControl+Shift+L', click: () => live?.open() },
       { label: 'YouTube downloads', accelerator: 'CommandOrControl+J', click: () => showPanel('youtube') },
       { label: 'Settings', accelerator: 'CommandOrControl+,', click: () => showPanel('settings') },
       { type: 'separator' },
@@ -159,7 +174,7 @@ function registerIpc() {
   const fm1 = require('./fm1.cjs').createInstrument(dataDir);
   for (const action of ['engine', 'load', 'save']) {
     ipcMain.handle('studio:fm1-' + action, (event, ...args) => {
-      if (!trusted(event) || !local) throw new Error('FM-1 unavailable.');
+      if ((!trusted(event) && !live?.owns(event)) || !local) throw new Error('FM-1 unavailable.');
       return fm1[action](...args);
     });
   }
@@ -258,6 +273,7 @@ async function boot() {
     const toolsRoot = app.isPackaged ? join(process.resourcesPath, 'service') : join(__dirname, '../runtime/service');
     agent = new AgentServer({ dataDir, tools: require(join(toolsRoot, 'agent-tools.cjs')), getLocal: () => local?.endpoint(),
       importFiles: (paths, stationId) => local.importFiles(paths, stationId), player: invokeAgentPlayer });
+    live = new (require('./live.cjs').Live)(join(musicDir,'Performances'),()=>local.endpoint(),agent);
   }
   gateway = await startGateway({ port: config.value.port, getStation: () => remoteStation || local?.origin || '',
     getLocal: () => local?.endpoint(), web, apiOverride, localThemes: require('../assets/themes.json'), agent });
@@ -299,6 +315,7 @@ app.on('before-quit', event => {
       }
       for (const pending of agentRequests.values()) { clearTimeout(pending.timer); pending.reject(new Error('Subwave is closing.')); }
       agentRequests.clear(); agentReady = false;
+      await live?.shutdown();
       await config.pending.catch(() => {}); await agent?.close(); await gateway?.close(); await local?.close();
       if (runtime) {
         const stopped = new Promise(resolve => runtime.once('exit', resolve)); runtime.kill();

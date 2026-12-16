@@ -120,12 +120,14 @@ test('Studio analyzes audio in both catalogs and exports gap-smoothed stereo loo
   }
   assert.equal(await (await read(all[1].id, 'beats')).json(), null);
   // A restored pair can overlap the new pair and the set's first two reads.
-  const burst = await Promise.all(
-    Array.from({ length: 6 }, () => read(all[0].id, 'analysis')),
-  );
+  const burst = await Promise.all(Array.from({ length: 6 }, () => read(all[0].id, 'analysis')));
   for (const result of burst) {
     assert.equal(result.status, 200);
-    assert.ok(Math.abs((await result.json()).grid.bpm - 103) <= 0.1);
+    const { grid, edges } = await result.json();
+    assert.ok(Math.abs(grid.bpm - 103) <= 0.1);
+    assert.ok(edges.head.length >= 230 && edges.head[20] > -50);
+    assert.deepEqual(edges.head, edges.tail);
+    assert.ok(edges.hits.length >= 35);
   }
   const tracks = all.map(({ id }, i) => ({
     id,
@@ -143,6 +145,8 @@ test('Studio analyzes audio in both catalogs and exports gap-smoothed stereo loo
     });
   assert.equal((await post({ tracks, preview: 5 })).status, 400);
   assert.equal((await post({ tracks: [...tracks, { ...tracks[1], id: '../oops' }] })).status, 400);
+  assert.equal((await post({ tracks: [tracks[0], { ...tracks[1], introDb: 3.1 }] })).status, 400);
+  tracks[1].introDb = -3;
   const preview = await post({ tracks, preview: 0 });
   assert.equal(preview.status, 200);
   assert.equal(preview.headers.get('Content-Type'), 'audio/mpeg');

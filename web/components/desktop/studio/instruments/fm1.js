@@ -174,7 +174,7 @@ export function mount(dom, host) {
       node.disconnect();
       node.port.close();
     }
-    if (ctx) void ctx.close().catch(() => {});
+    if (ctx && ctx !== host.context) void ctx.close().catch(() => {});
     ctx = node = baseline = gate = null;
     ready = recording = false;
     peak = 0;
@@ -251,7 +251,7 @@ export function mount(dom, host) {
     if (ctx || !host.active() || host.signal.aborted) return;
     const token = ++ticket;
     try {
-      const audio = (ctx = new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' }));
+      const audio = (ctx = host.context ?? new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' }));
       controls();
       status(
         engine === 'stock'
@@ -261,7 +261,7 @@ export function mount(dom, host) {
       const [assets, packageData] = await Promise.all([
         resources,
         api.fm1Load(engine),
-        audio.audioWorklet.addModule('/studio/fm1-worklet.js'),
+        host.fmWorklet ?? audio.audioWorklet.addModule('/studio/fm1-worklet.js'),
         audio.resume(),
       ]);
       if (token !== ticket) return;
@@ -406,11 +406,11 @@ export function mount(dom, host) {
     for (const key of incoming.keys()) midi([engine === 'stock' ? 0x81 : 0x80, key, 0]);
     incoming.clear();
   }
-  window.addEventListener('blur', release, { signal: host.signal });
+  if (!host.context) window.addEventListener('blur', release, { signal: host.signal });
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (document.hidden) release();
+      if (!host.context && document.hidden) release();
     },
     { signal: host.signal },
   );

@@ -370,7 +370,7 @@ export function mount(dom, host) {
       if (!ctx) {
         const C = window.AudioContext || window.webkitAudioContext;
         if (!C) throw new Error('Web Audio unsupported');
-        ctx = new C();
+        ctx = host.context ?? new C();
         master = ctx.createGain();
         master.gain.value = 0.18;
         analyser = ctx.createAnalyser();
@@ -380,7 +380,7 @@ export function mount(dom, host) {
       }
       const opening = ctx;
       await opening.resume();
-      if (token !== epoch || !desired || ctx !== opening || document.hidden) return;
+      if (token !== epoch || !desired || ctx !== opening || (!host.context && document.hidden)) return;
       enabled = true;
       master.gain.setTargetAtTime(0.18, opening.currentTime, 0.003);
       for (const [m, v] of [...voices]) {
@@ -454,13 +454,13 @@ export function mount(dom, host) {
     if (analyser) analyser.disconnect();
     const closing = ctx;
     ctx = master = analyser = null;
-    if (closing && closing.state !== 'closed') closing.close().catch(() => {});
+    if (closing && closing !== host.context && closing.state !== 'closed') closing.close().catch(() => {});
     render();
   }
-  listen(window, 'blur', haltAudio);
+  if (!host.context) listen(window, 'blur', haltAudio);
   listen(window, 'pagehide', haltAudio);
   listen(document, 'visibilitychange', () => {
-    if (document.hidden) haltAudio();
+    if (!host.context && document.hidden) haltAudio();
   });
   render();
   function restartArp() {

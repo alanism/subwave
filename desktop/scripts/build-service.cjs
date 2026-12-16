@@ -7,6 +7,11 @@ const { mkdir, readFile, readdir, writeFile } = require('node:fs/promises');
   await build({ entryPoints: [resolve(root, 'service/station.ts')], outfile: resolve(root, 'runtime/service/station.cjs'),
     bundle: true, platform: 'node', format: 'cjs', target: 'node24', sourcemap: false,
     nodePaths: [resolve(root, 'node_modules')], logLevel: 'warning' });
+  // Live Studio mounts the same instrument modules as the practice panels.
+  await build({entryPoints:[resolve(root,'rack/index.js')],outfile:resolve(root,'src/live-rack.bundle.js'),
+    bundle:true,platform:'browser',format:'iife',target:'chrome130',plugins:[{
+      name:'worklet-text',setup(b){b.onLoad({filter:/[\/](worklet|recorder|tap)\.js$/}, async args=>({contents:await readFile(args.path,'utf8'),loader:'text'}))}
+    }]});
   const dependencies = new Set();
   for (const [entry, output] of [['src/agent-tools.cjs', 'agent-tools.cjs'], ['agent/index.ts', 'agent.cjs']]) {
     const result = await build({ entryPoints: [resolve(root, entry)], outfile: resolve(root, 'runtime/service', output),

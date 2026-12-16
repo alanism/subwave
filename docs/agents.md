@@ -1,6 +1,46 @@
 # Control Subwave with Aya, Hermes or another agent
 
-Desktop **1.7.0** exposes one catalog of 29 tools through three interfaces: a local browser page, a JSON command and standard MCP over stdio. They use the same library, download records, genre collections, saved live-radio presets and actual player as the native window. Keep Subwave open while using them.
+Desktop **1.10.0** exposes one catalog of 36 tools through three interfaces: a local browser page, a JSON command and standard MCP over stdio. They use the same library, download records, genre collections, saved live-radio presets and actual player as the native window. Keep Subwave open while using them.
+
+## Live performance
+
+Use `subwave_search_library` for IDs. To prepare a timed performance, call `subwave_live_plan` with `tracks` (objects with a `trackId` and optional `bpm` and `downbeat` corrections in seconds), `duration` in seconds, optional `bars` (default 8), `curve` (rise, fall, steady or peak) and `keepOrder` (default false). Inspect `analysis` and `joins` for beat confidence, estimated keys, phrase sections, energy and potential vocal clashes. The vocal scores use spectral estimates from the mixed track. Listen to flagged transitions. Planning alone starts no playback.
+
+For a performance with backing, send the returned `duration`, `tracks` and `moves` with a new `name` and `drums: false` to `subwave_live_start`. Omit analysis, joins and curve from this request. Optional `levels` maps instrument names to gains between 0 and 1. Up to 2,048 moves fit in a set, subject to the request size limit. To replay a saved plan against the same library and record a fresh take, use `subwave-agent call subwave_live_start - < plan.json`. Manual playing outside the plan is preserved in the master audio. The status and journal report four post-gain `rack` peaks in synth, fm1, keys, pads order and the cumulative number of unavailable 40 ms instrument packets in `missing`.
+
+A live start opens the native performance window and begins recording. Supply a name, duration in seconds and one to sixteen tracks. Provide absolute start times and BPM. Options include track offset in seconds, gain in dB, number of transition bars, title and artist. Each track may be up to 20 minutes long. The decoded set must fit within 1.25 GB. The default monitor gain is 0.32. Set volume to zero for a silent rehearsal. Poll `subwave_live_status` for loading, live, saving, saved or error. Check both the phase and frame count.
+
+```sh
+subwave-agent call subwave_live_start '{"name":"Evening","duration":180,"tracks":[{"trackId":"REPLACE_A","at":0,"bpm":109},{"trackId":"REPLACE_B","at":112,"bpm":112,"bars":8}]}'
+subwave-agent call subwave_live_move '{"action":{"op":"pad","sound":"hat"},"quantize":"beat"}'
+subwave-agent call subwave_live_move '{"action":{"op":"echo","deck":1,"value":0.2,"at":115}}'
+subwave-agent call subwave_live_mark '{"label":"First blend"}'
+subwave-agent call subwave_live_clip '{"start":95}'
+```
+
+Call the last command after second 155. Omitting start saves the last 60 seconds. Each clip uses the recorded frames and master samples. Exports report the file path. A new set replaces the active clip source, leaving all previous files intact.
+
+Use `subwave_live_move` with one action, or pass a `moves` array to `subwave_live_start`. An action's `at` is absolute set time in seconds. For an immediate call omit it. On individual calls an optional top-level `quantize` of `beat` or `bar` schedules the next boundary of the dominant playing deck. Deck numbers are 1 and 2.
+
+| Operation | Arguments |
+| --- | --- |
+| load | deck, trackId and bpm for a new library track |
+| play, pause, sync, jump to cue (`jump`) | deck |
+| seek, cue | deck and seconds |
+| loop | deck and beats, zero to release |
+| speed | deck and value from 0.5 to 2 |
+| eq | deck, band (low, mid or high) and value in dB |
+| filter, echo, reverb | deck and value from 0 to 1 |
+| cross | value from 0 (left) to 1 (right) |
+| fade | target deck and bars |
+| pad | sound (kick, hat, clap or keys) |
+| instrument | instrument (synth, fm1, keys or pads), midi (0–127, pads 36–51), velocity (1–127), duration (0.035–8 s) |
+| level | instrument and value from 0 to 1 |
+| view | instrument or decks in the instrument field. Changes the recorded panel while all buses stay active |
+| note | midi, voice (fm or synth), duration and velocity |
+| sample | prepared trackId, seconds, duration and value |
+
+Manual crossfader changes take over the current blend. Future planned transitions still run. Planned transitions alternate decks, change the outgoing rate by up to 8%, exchange low EQ and optionally trigger drums. Use `drums:false` to omit percussion. A manual fade operates the crossfader only. Load, cue and start the target deck before fading.
 
 ## Studio and Auto Mix
 
@@ -110,6 +150,13 @@ Use IDs returned by searches and lists. For example, download a selected result 
 | `subwave_play_station` | Play a genre, playlist or saved live-radio preset by source ID. |
 | `subwave_play_download` | Add if needed, then play a completed download. |
 | `subwave_stop` | Stop the player, Studio, sample pads and preview. Cancel pending playback and renders. |
+| `subwave_live_plan` | Analyze local songs and suggest a timed arrangement. |
+| `subwave_live_start` | Start a timed live performance and synchronized recording. |
+| `subwave_live_move` | Control deck transport, mix, effects and instruments. |
+| `subwave_live_status` | Inspect the live clock, controls, recorder and exports. |
+| `subwave_live_mark` | Write a sample-timed journal marker. |
+| `subwave_live_clip` | Export a minute of recorded stage video and audio. |
+| `subwave_live_stop` | End playback and finalize recording. |
 | `subwave_mix_open` | Load a local playlist of 2–16 available tracks and analyze it. |
 | `subwave_mix_edit` | Set a one-based transition's style (short, smooth, long, fade) or locked flag. |
 | `subwave_mix_preview` | Hear one numbered transition. |

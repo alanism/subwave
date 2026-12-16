@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'"
+  />
+  <title>Subwave • Live Studio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101214;
+      color: #f5f3ed;
+      font: 16px system-ui;
+      display: grid;
+      place-items: center;
+      height: 100vh;
+    }
+    main {
+      width: min(100vw, 177.777vh);
+      position: relative;
+      aspect-ratio: 16/9;
+    }
+    main > canvas {
+      display: block;
+      width: min(100vw, 177.777vh);
+      cursor: pointer;
+    }
+    dialog {
+      border: 1px solid #474a4c;
+      border-radius: 14px;
+      padding: 28px;
+      background: #1b1e21;
+      color: inherit;
+      max-width: 90vw;
+    }
+    dialog::backdrop {
+      background: #101214df;
+    }
+    input,
+    select,
+    button {
+      background: #303538;
+      color: inherit;
+      padding: 10px;
+      border: 0;
+      border-radius: 5px;
+      font: inherit;
+      max-width: 275px;
+    }
+    input[type='number'] {
+      width: 85px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button[type='submit'] {
+      background: #ff804d;
+      color: #161616;
+      font-weight: bold;
+    }
+    #rows > div {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    small {
+      display: block;
+      color: #adb5b8;
+      margin: 15px 0;
+    }
+    #notice {
+      position: fixed;
+      bottom: 12px;
+      padding: 10px;
+      background: #2f3438;
+      border-radius: 6px;
+    }
+    #notice:empty {
+      display: none;
+    }
+    #rack {
+      position: absolute;
+      inset: 12% 0 19%;
+      background: #16191c;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    #rack[hidden] {
+      display: none;
+    }
+    #rack > div {
+      position: absolute;
+      transform-origin: center;
+    }
+    #rack > button {
+      position: absolute;
+      top: 6px;
+      right: 12px;
+      background: #15191b;
+      color: white;
+      border: 1px solid #ababab;
+      z-index: 2;
+    }
+    #analysis {
+      max-width: 700px;
+      line-height: 1.6;
+      color: #92eed7;
+    }
+  </style>
+  <main>
+    <canvas
+      width="1280"
+      height="720"
+      aria-label="Live Studio. Space opens the set editor when idle. M marks, S saves the last minute, Escape stops."
+    ></canvas>
+    <section id="rack" hidden><button type="button">Back to decks ×</button></section>
+  </main>
+  <dialog>
+    <form>
+      <h2>Record a live set</h2>
+      <input name="name" required maxlength="80" value="Live session" />
+      <label
+        >Duration <input name="duration" type="number" step="any" required min="1" max="7200" value="240" /> sec</label
+      >
+      <small
+        >Track · start (s) · BPM · downbeat (s) · bars · gain (dB). Edit BPM or downbeat to pin the grid when
+        replanning.</small
+      >
+      <section id="rows"></section>
+      <p>
+        <select id="curve" aria-label="Energy curve">
+          <option value="rise">Rising</option>
+          <option value="fall">Falling</option>
+          <option value="peak">Peak in middle</option>
+          <option value="steady">Steady</option>
+        </select>
+        <button type="button" id="plan">Analyze &amp; plan</button>
+      </p>
+      <label><input type="checkbox" id="backing" checked style="width: auto" /> Add instrument accents</label>
+      <div id="analysis"></div>
+      <button type="button" id="add">+ Add deck change</button>
+      <small>Recording saves the stage, stereo master and events in Music / Subwave / Performances.</small>
+      <button type="button" id="cancel">Cancel</button> <button type="submit">Start recording</button>
+      <p id="error"></p>
+    </form>
+  </dialog>
+  <div id="notice" role="status"></div>
+  <script src="live-rack.bundle.js"></script>
+  <script src="live.js"></script>
+</html>

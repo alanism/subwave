@@ -562,7 +562,7 @@ export function mount(dom, host) {
     try {
       const C = window.AudioContext || window.webkitAudioContext;
       if (!C) throw Error('Web Audio unsupported');
-      const a = lab.ctx || new C();
+      const a = lab.ctx || host.context || new C();
       if (!lab.ctx) {
         lab.ctx = a;
         lab.master = a.createGain();
@@ -572,7 +572,7 @@ export function mount(dom, host) {
         lab.master.connect(limiter).connect(host.output(a));
       }
       await a.resume();
-      if (epoch !== lab.epoch || lab.ctx !== a || document.hidden) return;
+      if (epoch !== lab.epoch || lab.ctx !== a || (!host.context && document.hidden)) return;
       S.sound = true;
       lab.master.gain.value = (S.volume / 100) * 0.65;
       $('live-status').textContent = 'Local sound enabled · press a pad';
@@ -911,13 +911,13 @@ export function mount(dom, host) {
     const a = lab.ctx;
     lab.ctx = null;
     lab.master = null;
-    if (a && a.state !== 'closed') a.close().catch(() => {});
+    if (a && a !== host.context && a.state !== 'closed') a.close().catch(() => {});
     render();
   }
-  listen(window, 'blur', suspend);
+  if (!host.context) listen(window, 'blur', suspend);
   listen(window, 'pagehide', suspend);
   listen(document, 'visibilitychange', () => {
-    if (document.hidden) suspend();
+    if (!host.context && document.hidden) suspend();
   });
   const saved = host.saved;
   if (

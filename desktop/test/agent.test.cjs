@@ -74,7 +74,7 @@ test('HTTP tools reject cross-site, unauthenticated, invalid and unknown calls b
   assert.match(await page.text(), /Search YouTube/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   const catalog = await (await fetch(f.gateway.origin + '/api/agent/tools', { headers: { Authorization: `Bearer ${f.agent.token}` } })).json();
-  assert.equal(catalog.tools.length, 29);
+  assert.equal(catalog.tools.length, 36);
   assert.ok(!catalog.tools.find(t => t.name === 'subwave_search_library').inputSchema.required?.includes('limit'));
   for (const [name, args] of [['subwave_shell', {}], ['subwave_play_track', { trackId: '../secret' }],
     ['subwave_set_volume', { volume: 101 }], ['subwave_stop', { command: 'whoami' }], ['subwave_import_files', { paths: ['relative.mp3'] }]]) {
@@ -122,7 +122,7 @@ test('official MCP SDK client initializes, discovers and invokes the bundled std
     env: { ...process.env, SUBWAVE_AGENT_CONNECTION_FILE: f.agent.file }, stderr: 'pipe' });
   const mcp = new Client({ name: 'subwave-protocol-test', version: '1' });
   await mcp.connect(transport); t.after(() => mcp.close());
-  const catalog = await mcp.listTools(); assert.equal(catalog.tools.length, 29);
+  const catalog = await mcp.listTools(); assert.equal(catalog.tools.length, 36);
   const result = await mcp.callTool({ name: 'subwave_search_library', arguments: { query: 'Alpha' } });
   assert.equal(result.structuredContent.tracks[0].id, f.trackA.id);
   assert.equal(result.isError, undefined);
@@ -131,4 +131,21 @@ test('official MCP SDK client initializes, discovers and invokes the bundled std
   await f.agent.close();
   const closed = await mcp.callTool({ name: 'subwave_status', arguments: {} });
   assert.equal(closed.isError, true); assert.match(closed.content[0].text, /Subwave is closed/);
+});
+
+test('the packaged command can replay plans larger than a single shell argument', async t => {
+  const f = await fixture(t);
+  const { spawn } = require('node:child_process');
+  const child = spawn(process.execPath, [resolve(__dirname, '../runtime/service/agent.cjs'), 'call', 'subwave_live_start', '-']);
+  const result = require('node:events').once(child, 'close');
+  const moves = Array.from({ length: 1500 }, (_, i) => ({
+    op: 'instrument', instrument: 'keys', midi: 64, velocity: 70, at: i / 2, duration: 0.25,
+  }));
+  const plan = { name: 'Night ✨', tracks: [{ trackId: f.trackA.id, bpm: 120, at: 0 }], moves, duration: 780 };
+  const json = JSON.stringify(plan, null, 2);
+  assert.ok(json.length > 131072);
+  child.stdin.end(json);
+  assert.equal((await result)[0], 0);
+  assert.equal(f.playerCalls[0].args.moves.length, moves.length);
+  assert.equal(f.playerCalls[0].args.name, plan.name);
 });
